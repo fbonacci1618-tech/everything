@@ -1,7 +1,7 @@
 /* Permet à l'app de fonctionner sans internet : les fichiers de l'app sont gardés sur l'iPhone. */
-const CACHE = "aplacados-v1.0.0";
+const CACHE = "aplacados-v1.1.0";
 const FICHIERS = ["./", "index.html", "app.css", "js/db.js", "js/app.js", "manifest.webmanifest",
-  "img/header.png", "img/apple-touch-icon.png", "img/icon-192.png", "img/icon-512.png"];
+  "img/header.png", "img/header-glass.png", "img/apple-touch-icon.png", "img/icon-192.png", "img/icon-512.png"];
 
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS))); });
 self.addEventListener("activate", e => {

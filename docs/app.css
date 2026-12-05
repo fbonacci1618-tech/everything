@@ -138,3 +138,71 @@ main { padding: 12px 14px; max-width: 640px; margin: 0 auto; }
 .coche input { width: 22px; height: 22px; margin: 0; }
 .form .btn.principal { margin-top: 22px; }
 .version { text-align: center; color: var(--texte2); font-size: 13px; margin: 24px 0 8px; }
+
+/* ================= Style « verre » (inspiré d'iOS) ================= */
+:root {
+  --verre: rgba(255,255,255,.55); --verre-fort: rgba(255,255,255,.72); --verre-bord: rgba(255,255,255,.75);
+  --flou: blur(22px) saturate(180%); --ombre: 0 8px 32px rgba(15,22,38,.10), 0 1px 2px rgba(15,22,38,.06);
+  --onglets: calc(76px + env(safe-area-inset-bottom));
+}
+body { background: #EAF6F8; }
+body::before { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(40% 35% at 15% 10%, rgba(117,205,215,.85), transparent 70%),
+    radial-gradient(35% 30% at 90% 25%, rgba(140,170,255,.45), transparent 70%),
+    radial-gradient(45% 40% at 80% 85%, rgba(117,205,215,.65), transparent 70%),
+    radial-gradient(35% 30% at 10% 75%, rgba(190,235,240,.9), transparent 70%),
+    linear-gradient(160deg, #DDF2F5, #F4FAFB 55%, #E3F1F4); }
+
+/* Surfaces en verre */
+.carte, .bloc, .rappel, .histo .h, .vide, .recherche, .select-ville, .puce, .seg button, .statuts button,
+.btn:not(.principal):not(.appel):not(.wa):not(.danger), .champ input, .champ select, .champ textarea, .coche {
+  background-color: var(--verre); -webkit-backdrop-filter: var(--flou); backdrop-filter: var(--flou);
+  border: 1px solid var(--verre-bord); box-shadow: var(--ombre); }
+.carte { border-left: 5px solid var(--turq); border-radius: 22px; }
+.carte.nr, .carte.retard { border-left-color: var(--rouge); }
+.carte.nr.fort, .rappel.retard { background-color: rgba(253,236,238,.7); }
+.bloc, .rappel, .vide { border-radius: 20px; }
+.vide { border-style: solid; }
+.histo .h { border-radius: 16px; }
+.btn { border-radius: 20px; }
+.btn.principal { background: linear-gradient(180deg, rgba(31,42,64,.92), rgba(15,22,38,.92)); -webkit-backdrop-filter: var(--flou); backdrop-filter: var(--flou);
+  box-shadow: 0 8px 24px rgba(15,22,38,.25), inset 0 1px 0 rgba(255,255,255,.18); }
+.btn.appel { background: linear-gradient(180deg, #2BA56C, #1E8E5A); box-shadow: 0 6px 18px rgba(30,142,90,.3), inset 0 1px 0 rgba(255,255,255,.25); }
+.btn.wa { background: linear-gradient(180deg, #34DE76, #22C35E); box-shadow: 0 6px 18px rgba(37,211,102,.3), inset 0 1px 0 rgba(255,255,255,.3); }
+.btn.danger { background: rgba(255,255,255,.35); -webkit-backdrop-filter: var(--flou); backdrop-filter: var(--flou); box-shadow: inset 0 0 0 1px rgba(215,38,61,.35); }
+.ib { border-radius: 16px; background: rgba(255,255,255,.6); box-shadow: inset 0 1px 0 rgba(255,255,255,.8), 0 2px 8px rgba(15,22,38,.08); }
+.ib.appel { background: rgba(30,142,90,.14); } .ib.wa { background: rgba(37,211,102,.16); }
+.ib.ok { background: rgba(15,22,38,.88); }
+.puce.on { background: rgba(15,22,38,.88); color: #fff; border-color: transparent; }
+.seg button.on.vert { background: linear-gradient(180deg, #2BA56C, #1E8E5A); border-color: transparent; }
+.seg button.on.rouge { background: linear-gradient(180deg, #E5455A, #D7263D); border-color: transparent; }
+.seg button, .statuts button { border-radius: 18px; }
+.statuts button.on { border-width: 2px; }
+.info { border-bottom-color: rgba(15,22,38,.07); }
+.champ input, .champ select, .champ textarea, .recherche, .select-ville { border-radius: 16px; }
+.champ input:focus, .champ select:focus, .champ textarea:focus, .recherche:focus { border-color: var(--turq); box-shadow: 0 0 0 4px rgba(117,205,215,.35); }
+.alerte-sauv { background: rgba(255,243,205,.75); -webkit-backdrop-filter: var(--flou); backdrop-filter: var(--flou); border: 1px solid rgba(240,198,74,.7); border-radius: 20px; box-shadow: var(--ombre); }
+
+/* En-tête en verre */
+.entete { background: rgba(117,205,215,.45); -webkit-backdrop-filter: var(--flou); backdrop-filter: var(--flou);
+  border-bottom: 1px solid rgba(255,255,255,.5); }
+.entete img { content: url("img/header-glass.png"); }
+.maj { background: rgba(15,22,38,.85); -webkit-backdrop-filter: var(--flou); backdrop-filter: var(--flou); }
+
+/* Barre d'onglets flottante */
+.onglets { left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom) + 8px); height: 66px; padding: 6px; border-radius: 30px;
+  background: rgba(255,255,255,.55); -webkit-backdrop-filter: blur(28px) saturate(200%); backdrop-filter: blur(28px) saturate(200%);
+  border: 1px solid rgba(255,255,255,.8); box-shadow: 0 10px 40px rgba(15,22,38,.18), inset 0 1px 0 rgba(255,255,255,.9); }
+.onglets a { border-radius: 24px; position: relative; }
+.onglets a.on { background: rgba(117,205,215,.35); box-shadow: inset 0 1px 0 rgba(255,255,255,.7); }
+.onglets a.on::before { display: none; }
+.onglets .i { filter: grayscale(.4); }
+
+/* Feuilles et notifications */
+.feuille { background: rgba(234,246,248,.82); -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%); }
+.f-tete { background: rgba(117,205,215,.5); -webkit-backdrop-filter: var(--flou); backdrop-filter: var(--flou); border-bottom: 1px solid rgba(255,255,255,.5); }
+.toast { background: rgba(15,22,38,.78); -webkit-backdrop-filter: var(--flou); backdrop-filter: var(--flou); border-radius: 20px;
+  border: 1px solid rgba(255,255,255,.15); }
+.nb { background: rgba(15,22,38,.85); }
+.onglets a { white-space: nowrap; font-size: 10.5px; letter-spacing: -.01em; }
