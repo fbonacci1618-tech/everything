@@ -3,14 +3,15 @@ import { useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import type { Statut } from "@/lib/types";
-import { BASE, STATUT_STYLE, cx, initiales } from "@/lib/utils";
+import { STATUT_STYLE, cx, initiales } from "@/lib/utils";
 
+/* Le triangle du logo APLACADOS : contour foncé (blanc en mode sombre), intérieur turquoise. */
 export function Logo({ taille = "md", className }: { taille?: "sm" | "md" | "lg"; className?: string }) {
-  const h = taille === "lg" ? "h-[88px]" : taille === "md" ? "h-12" : "h-10";
+  const h = taille === "lg" ? "h-[88px]" : taille === "md" ? "h-14" : "h-9";
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={`${BASE}/logo.png`} alt="APLACADOS – Second Œuvre et Aménagement Intérieur"
-      className={cx(h, "w-auto rounded-2xl shadow-[0_8px_24px_rgba(11,27,51,0.12)] select-none", className)} draggable={false} />
+    <svg viewBox="-6 -14 193 152" role="img" aria-label="APLACADOS" className={cx(h, "w-auto select-none text-[#111827] dark:text-white", className)}>
+      <polygon points="90.5,8 7,126 174,126" fill="#73CDD6" stroke="currentColor" strokeWidth="11" strokeLinejoin="miter" />
+    </svg>
   );
 }
 

@@ -47,8 +47,8 @@ export default function Tableau() {
 
   return (
     <div>
-      <div className="mb-5 flex items-center justify-between entre">
-        <Logo taille="sm" />
+      <div className="mb-6 flex justify-center entre">
+        <Logo taille="md" />
       </div>
       <header className="mb-5 entre">
         <div className="t2 text-[15px] font-medium first-letter:uppercase">{date}</div>
