@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aplacados</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Aplacados">
+<meta name="theme-color" content="#75CDD7">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="icon" href="img/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :root { --turq:#75CDD7; --nuit:#0F1626; --rouge:#D7263D; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:-apple-system, system-ui, sans-serif; color:var(--nuit); background:#F4FAFB;
+         padding-bottom:env(safe-area-inset-bottom); }
+  header { background:var(--turq); padding:calc(env(safe-area-inset-top) + 10px) 16px 10px; text-align:center; }
+  header img { width:100%; max-width:420px; display:block; margin:0 auto; }
+  main { padding:16px; max-width:520px; margin:0 auto; }
+  h1 { font-size:22px; margin:8px 0 4px; }
+  p.aide { color:#44505c; margin:0 0 16px; font-size:16px; }
+  label { display:block; font-weight:600; margin:14px 0 6px; font-size:17px; }
+  input { width:100%; font-size:20px; padding:14px; border:2px solid #c9dfe3; border-radius:14px; background:#fff; color:var(--nuit); }
+  .btn { display:block; width:100%; margin:14px 0 0; padding:18px; font-size:19px; font-weight:700; border:0; border-radius:16px;
+         background:var(--nuit); color:#fff; text-align:center; text-decoration:none; }
+  .btn.b { background:#2c6f7a; } .btn.c { background:#5a4a8a; }
+  .petit { font-size:14px; color:#44505c; margin-top:6px; }
+  .info { margin-top:22px; padding:14px; border-radius:14px; background:#fff; border:2px dashed var(--turq); font-size:15px; }
+  #mode { font-weight:700; }
+</style>
+</head>
+<body>
+<header><img src="img/header.png" alt="Aplacados – Second Œuvre et Aménagement Intérieur – Service Commercial"></header>
+<main>
+  <h1>Étape 0 : test du rappel Calendrier</h1>
+  <p class="aide">Choisissez une date et une heure, puis essayez les boutons A, B et C. Notez lesquels ajoutent bien l'événement (avec alerte) dans votre Calendrier.</p>
+
+  <label for="titre">Titre</label>
+  <input id="titre" value="Rappeler client test – Aplacados">
+  <label for="quand">Date et heure</label>
+  <input id="quand" type="datetime-local">
+
+  <a class="btn" id="btnA" href="#">A · Ajouter au Calendrier</a>
+  <div class="petit">Méthode A : lien direct</div>
+  <button class="btn b" id="btnB">B · Ajouter au Calendrier</button>
+  <div class="petit">Méthode B : fichier téléchargé</div>
+  <button class="btn c" id="btnC">C · Partager le rappel</button>
+  <div class="petit">Méthode C : menu Partager de l'iPhone</div>
+
+  <div class="info">
+    Mode actuel : <span id="mode"></span><br>
+    Alertes prévues : 15 minutes avant, puis à l'heure exacte.
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, "0");
+
+// Valeur par défaut : dans 10 minutes
+(function () {
+  const d = new Date(Date.now() + 10 * 60000);
+  $("quand").value = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+})();
+
+const standalone = window.navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+$("mode").textContent = standalone ? "App installée (écran d'accueil)" : "Safari (pas encore installée)";
+
+function utc(d) {
+  return `${d.getUTCFullYear()}${pad(d.getUTCMonth()+1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
+}
+function esc(s) { return String(s).replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\r?\n/g,"\\n"); }
+
+function ics() {
+  const debut = new Date($("quand").value);
+  if (isNaN(debut)) { alert("Choisissez une date et une heure."); return null; }
+  const fin = new Date(debut.getTime() + 15 * 60000);
+  const titre = esc($("titre").value || "Rappel Aplacados");
+  return [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Aplacados//Commercial//FR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    "UID:" + Date.now() + "-" + Math.random().toString(36).slice(2) + "@aplacados",
+    "DTSTAMP:" + utc(new Date()),
+    "DTSTART:" + utc(debut), "DTEND:" + utc(fin),
+    "SUMMARY:" + titre,
+    "DESCRIPTION:" + esc("Rappel créé par l'app Aplacados Commercial"),
+    "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + titre, "TRIGGER:-PT15M", "END:VALARM",
+    "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + titre, "TRIGGER:PT0M", "END:VALARM",
+    "END:VEVENT", "END:VCALENDAR", ""
+  ].join("\r\n");
+}
+
+// A : lien data:
+$("btnA").addEventListener("click", e => {
+  const t = ics(); if (!t) { e.preventDefault(); return; }
+  $("btnA").href = "data:text/calendar;charset=utf-8," + encodeURIComponent(t);
+});
+
+// B : fichier (Blob) téléchargé
+$("btnB").addEventListener("click", () => {
+  const t = ics(); if (!t) return;
+  const url = URL.createObjectURL(new Blob([t], { type: "text/calendar;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = "rappel-aplacados.ics";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+});
+
+// C : menu Partager
+$("btnC").addEventListener("click", async () => {
+  const t = ics(); if (!t) return;
+  const f = new File([t], "rappel-aplacados.ics", { type: "text/calendar" });
+  if (navigator.canShare && navigator.canShare({ files: [f] })) {
+    try { await navigator.share({ files: [f], title: "Rappel Aplacados" }); } catch (_) {}
+  } else alert("Le partage de fichiers n'est pas disponible ici.");
+});
+</script>
+</body>
+</html>
