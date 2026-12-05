@@ -1,20 +1,23 @@
 /* Stockage local sur l'iPhone (IndexedDB). Aucune donnée ne quitte le téléphone. */
 "use strict";
 const DB = (() => {
-  const STORES = ["clients", "fournisseurs", "rappels", "photos", "meta"];
+  const STORES = ["clients", "fournisseurs", "rappels", "photos", "audios", "meta"];
   let dbp = null;
 
   function open() {
     if (dbp) return dbp;
     dbp = new Promise((res, rej) => {
-      const r = indexedDB.open("aplacados-commercial", 1);
-      r.onupgradeneeded = () => {
+      const r = indexedDB.open("aplacados-commercial", 2);
+      r.onupgradeneeded = e => {
         const d = r.result;
-        d.createObjectStore("clients", { keyPath: "id" });
-        d.createObjectStore("fournisseurs", { keyPath: "id" });
-        d.createObjectStore("rappels", { keyPath: "id" }).createIndex("clientId", "clientId");
-        d.createObjectStore("photos", { keyPath: "id" }).createIndex("clientId", "clientId");
-        d.createObjectStore("meta", { keyPath: "k" });
+        if (e.oldVersion < 1) {
+          d.createObjectStore("clients", { keyPath: "id" });
+          d.createObjectStore("fournisseurs", { keyPath: "id" });
+          d.createObjectStore("rappels", { keyPath: "id" }).createIndex("clientId", "clientId");
+          d.createObjectStore("photos", { keyPath: "id" }).createIndex("clientId", "clientId");
+          d.createObjectStore("meta", { keyPath: "k" });
+        }
+        if (e.oldVersion < 2) d.createObjectStore("audios", { keyPath: "id" }).createIndex("clientId", "clientId");
       };
       r.onsuccess = () => res(r.result);
       r.onerror = () => rej(r.error);
@@ -49,7 +52,7 @@ const DB = (() => {
     /* Remplace toutes les données (restauration d'une sauvegarde), en une seule opération. */
     replaceAll(data) {
       return run(STORES, "readwrite", t => {
-        for (const s of ["clients", "fournisseurs", "rappels", "photos"]) {
+        for (const s of ["clients", "fournisseurs", "rappels", "photos", "audios"]) {
           const st = t.objectStore(s);
           st.clear();
           (data[s] || []).forEach(v => st.put(v));
