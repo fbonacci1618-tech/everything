@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { Bell, Home, Plus, Settings, Users, WifiOff } from "lucide-react";
 import { StoreProvider, useStore } from "@/lib/store";
 import { BASE, aRelancer, cx } from "@/lib/utils";
-import { Configuration, Connexion, Demarrage, NouveauMotDePasse } from "./Acces";
+import { Configuration, Demarrage } from "./Acces";
 import { FeuilleNote, FormulaireClient } from "./Formulaires";
 
 export function appliquerTheme() {
@@ -50,8 +50,6 @@ function Contenu({ children }: { children: ReactNode }) {
   const { etat, enLigne } = useStore();
   if (etat === "chargement") return <Demarrage />;
   if (etat === "config") return <Configuration />;
-  if (etat === "connexion") return <Connexion />;
-  if (etat === "recuperation") return <NouveauMotDePasse />;
   return (
     <>
       {!enLigne && (
@@ -72,8 +70,11 @@ export function Coque({ children }: { children: ReactNode }) {
   useEffect(() => {
     appliquerTheme(); setPret(true);
     const mq = matchMedia("(prefers-color-scheme: dark)"); mq.addEventListener("change", appliquerTheme);
-    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production")
+    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
       navigator.serviceWorker.register(`${BASE}/sw.js`, { scope: `${BASE}/` }).catch(() => {});
+      // Ancienne installation (/clients/) : on la retire
+      navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => { const p = new URL(r.scope).pathname; if (p.startsWith(`${BASE}/`) && p !== `${BASE}/`) r.unregister(); })).catch(() => {});
+    }
     return () => mq.removeEventListener("change", appliquerTheme);
   }, []);
   if (!pret) return <Demarrage />;

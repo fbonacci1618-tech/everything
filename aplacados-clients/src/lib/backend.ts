@@ -1,14 +1,8 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { Activite, ActiviteInput, Changement, Client, Utilisateur } from "./types";
+import type { Activite, ActiviteInput, Changement, Client } from "./types";
 
-/* Accès aux données. En production : Supabase (base PostgreSQL + authentification + temps réel). */
+/* Accès aux données : Supabase (base PostgreSQL + temps réel), sans mot de passe. */
 export interface Backend {
-  session(): Promise<Utilisateur | null>;
-  onAuth(cb: (u: Utilisateur | null, evenement: string) => void): () => void;
-  connexion(email: string, motDePasse: string): Promise<void>;
-  deconnexion(): Promise<void>;
-  motDePasseOublie(email: string, retour: string): Promise<void>;
-  nouveauMotDePasse(motDePasse: string): Promise<void>;
   toutCharger(): Promise<{ clients: Client[]; activites: Activite[] }>;
   ajouterClient(c: Partial<Client>): Promise<Client>;
   modifierClient(id: string, patch: Partial<Client>): Promise<Client>;
@@ -22,52 +16,28 @@ export interface Backend {
 export interface Config { url: string; cle: string }
 const CLE_CONFIG = "aplacados-config";
 
+/* La clé de la base n'est jamais dans le code publié : elle est saisie une fois et gardée sur l'appareil. */
 export function lireConfig(): Config | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL, cle = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (url && cle) return { url, cle };
   if (typeof window === "undefined") return null;
   try { const c = JSON.parse(localStorage.getItem(CLE_CONFIG) || "null"); return c && c.url && c.cle ? c : null; } catch { return null; }
 }
-export const configModifiable = () => !(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 export function enregistrerConfig(c: Config | null) {
   if (c) localStorage.setItem(CLE_CONFIG, JSON.stringify(c)); else localStorage.removeItem(CLE_CONFIG);
 }
 
 function traduireErreur(e: unknown): Error {
   const m = (e as { message?: string })?.message || String(e);
-  if (/invalid login credentials/i.test(m)) return new Error("E-mail ou mot de passe incorrect.");
-  if (/email not confirmed/i.test(m)) return new Error("Adresse e-mail non confirmée. Vérifiez votre boîte mail.");
   if (/failed to fetch|network|load failed/i.test(m)) return new Error("Pas de connexion internet. Réessayez.");
-  if (/jwt|token|not authorized|permission/i.test(m)) return new Error("Session expirée. Reconnectez-vous.");
-  if (/rate limit/i.test(m)) return new Error("Trop de tentatives. Patientez quelques minutes.");
+  if (/invalid api key|jwt|no api key/i.test(m)) return new Error("Clé de la base invalide. Vérifiez-la dans Réglages.");
+  if (/relation .* does not exist|could not find the table/i.test(m)) return new Error("La base est vide : exécutez d'abord schema.sql dans Supabase › SQL Editor.");
+  if (/row-level security|permission denied/i.test(m)) return new Error("Accès refusé par la base : exécutez à nouveau schema.sql dans Supabase.");
   return new Error(m);
 }
 
 class SupabaseBackend implements Backend {
   sb: SupabaseClient;
   constructor(cfg: Config) {
-    this.sb = createClient(cfg.url, cfg.cle, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "aplacados-auth", detectSessionInUrl: true } });
-  }
-  private u(user: { id: string; email?: string } | null | undefined): Utilisateur | null {
-    return user ? { id: user.id, email: user.email || "" } : null;
-  }
-  async session() { const { data } = await this.sb.auth.getSession(); return this.u(data.session?.user); }
-  onAuth(cb: (u: Utilisateur | null, e: string) => void) {
-    const { data } = this.sb.auth.onAuthStateChange((evenement, s) => cb(this.u(s?.user), evenement));
-    return () => data.subscription.unsubscribe();
-  }
-  async connexion(email: string, mdp: string) {
-    const { error } = await this.sb.auth.signInWithPassword({ email: email.trim(), password: mdp });
-    if (error) throw traduireErreur(error);
-  }
-  async deconnexion() { await this.sb.auth.signOut(); }
-  async motDePasseOublie(email: string, retour: string) {
-    const { error } = await this.sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: retour });
-    if (error) throw traduireErreur(error);
-  }
-  async nouveauMotDePasse(mdp: string) {
-    const { error } = await this.sb.auth.updateUser({ password: mdp });
-    if (error) throw traduireErreur(error);
+    this.sb = createClient(cfg.url, cfg.cle, { auth: { persistSession: false, autoRefreshToken: false } });
   }
   async toutCharger() {
     const [c, a] = await Promise.all([
@@ -120,26 +90,15 @@ class SupabaseBackend implements Backend {
 /* Mode démonstration (tests uniquement, activé par NEXT_PUBLIC_DEMO=1 à la compilation). */
 class DemoBackend implements Backend {
   private cle = "aplacados-demo-db";
-  private ecouteurs = new Set<(u: Utilisateur | null, e: string) => void>();
-  private db(): { user: Utilisateur | null; clients: Client[]; activites: Activite[] } {
-    try { return JSON.parse(localStorage.getItem(this.cle) || "") } catch { return { user: null, clients: [], activites: [] }; }
+  private db(): { clients: Client[]; activites: Activite[] } {
+    try { return JSON.parse(localStorage.getItem(this.cle) || "") } catch { return { clients: [], activites: [] }; }
   }
   private save(d: ReturnType<DemoBackend["db"]>) { localStorage.setItem(this.cle, JSON.stringify(d)); }
-  private id() { return crypto.randomUUID(); }
   private lent<T>(v: T) { return new Promise<T>(r => setTimeout(() => r(v), 60)); }
-  async session() { return this.db().user; }
-  onAuth(cb: (u: Utilisateur | null, e: string) => void) { this.ecouteurs.add(cb); return () => { this.ecouteurs.delete(cb); }; }
-  async connexion(email: string, mdp: string) {
-    if (mdp !== "demo1234") throw new Error("E-mail ou mot de passe incorrect.");
-    const d = this.db(); d.user = { id: "demo", email }; this.save(d); this.ecouteurs.forEach(f => f(d.user, "SIGNED_IN"));
-  }
-  async deconnexion() { const d = this.db(); d.user = null; this.save(d); this.ecouteurs.forEach(f => f(null, "SIGNED_OUT")); }
-  async motDePasseOublie() { await this.lent(null); }
-  async nouveauMotDePasse() { await this.lent(null); }
-  async toutCharger() { const d = this.db(); return this.lent({ clients: d.clients, activites: d.activites }); }
+  async toutCharger() { return this.lent(this.db()); }
   async ajouterClient(c: Partial<Client>) {
     const d = this.db(), now = new Date().toISOString();
-    const row = { societe: "", telephone: "", whatsapp: "", email: "", ville: "", type_projet: "", statut: "Nouveau", dernier_contact: null, prochaine_relance: null, relance_note: "", date_ajout: now, ...c, id: this.id(), user_id: "demo", updated_at: now } as Client;
+    const row = { societe: "", telephone: "", whatsapp: "", email: "", ville: "", type_projet: "", statut: "Nouveau", dernier_contact: null, prochaine_relance: null, relance_note: "", date_ajout: now, ...c, id: crypto.randomUUID(), updated_at: now } as Client;
     d.clients.unshift(row); this.save(d); return this.lent(row);
   }
   async modifierClient(id: string, patch: Partial<Client>) {
@@ -150,7 +109,7 @@ class DemoBackend implements Backend {
     const d = this.db(); d.clients = d.clients.filter(c => c.id !== id); d.activites = d.activites.filter(a => a.client_id !== id); this.save(d); await this.lent(null);
   }
   async ajouterActivite(a: ActiviteInput) {
-    const d = this.db(), row = { ...a, id: this.id(), user_id: "demo", updated_at: new Date().toISOString() } as Activite;
+    const d = this.db(), row = { ...a, id: crypto.randomUUID(), updated_at: new Date().toISOString() } as Activite;
     d.activites.unshift(row); this.save(d); return this.lent(row);
   }
   async modifierActivite(id: string, patch: Partial<Activite>) {
@@ -161,10 +120,11 @@ class DemoBackend implements Backend {
   ecouter() { return () => {}; }
 }
 
+const DEMO = process.env.NEXT_PUBLIC_DEMO === "1";
 let instance: Backend | null = null;
 let instanceCle = "";
 export function backend(): Backend | null {
-  if (process.env.NEXT_PUBLIC_DEMO === "1") return instance ??= new DemoBackend();
+  if (DEMO) return instance ??= new DemoBackend();
   const cfg = lireConfig();
   if (!cfg) return null;
   const cle = cfg.url + "|" + cfg.cle;
@@ -172,11 +132,9 @@ export function backend(): Backend | null {
   return instance;
 }
 export async function testerConfig(cfg: Config): Promise<void> {
-  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(cfg.url.trim())) throw new Error("L'adresse doit ressembler à https://xxxx.supabase.co");
-  const sb = createClient(cfg.url.trim(), cfg.cle.trim(), { auth: { persistSession: false } });
-  const { error } = await sb.from("clients").select("id", { head: true, count: "exact" }).limit(1);
-  if (error && !/permission|jwt|rls/i.test(error.message)) {
-    if (/relation .* does not exist|could not find the table/i.test(error.message)) throw new Error("La base est vide : collez d'abord le fichier schema.sql dans Supabase › SQL Editor.");
-    throw traduireErreur(error);
-  }
+  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(cfg.url)) throw new Error("L'adresse doit ressembler à https://xxxx.supabase.co");
+  if (cfg.cle.length < 20) throw new Error("La clé semble incomplète.");
+  const sb = createClient(cfg.url, cfg.cle, { auth: { persistSession: false } });
+  const { error } = await sb.from("clients").select("id").limit(1);
+  if (error) throw traduireErreur(error);
 }

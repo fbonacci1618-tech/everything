@@ -1,11 +1,12 @@
 -- APLACADOS CLIENTS : base de données (à coller une seule fois dans Supabase › SQL Editor › Run)
+-- Version SANS mot de passe : l'application accède à la base avec la clé « anon public ».
+-- ⚠️ Toute personne qui possède l'adresse ET la clé du projet peut lire et modifier les données : ne les partagez pas.
 
 create extension if not exists pgcrypto;
 
 -- Clients
 create table if not exists public.clients (
   id                 uuid primary key default gen_random_uuid(),
-  user_id            uuid not null default auth.uid() references auth.users(id) on delete cascade,
   nom                text not null check (length(trim(nom)) > 0),
   societe            text not null default '',
   telephone          text not null default '',
@@ -25,7 +26,6 @@ create table if not exists public.clients (
 -- Notes personnelles et historique des contacts (appel, WhatsApp, rendez-vous, e-mail, note, relance, système)
 create table if not exists public.activites (
   id          uuid primary key default gen_random_uuid(),
-  user_id     uuid not null default auth.uid() references auth.users(id) on delete cascade,
   client_id   uuid not null references public.clients(id) on delete cascade,
   type        text not null default 'note'
               check (type in ('note', 'appel', 'whatsapp', 'rdv', 'email', 'relance', 'systeme')),
@@ -34,10 +34,9 @@ create table if not exists public.activites (
   updated_at  timestamptz not null default now()
 );
 
-create index if not exists clients_user_idx on public.clients(user_id);
-create index if not exists clients_relance_idx on public.clients(user_id, prochaine_relance);
+create index if not exists clients_relance_idx on public.clients(prochaine_relance);
 create index if not exists activites_client_idx on public.activites(client_id, date desc);
-create index if not exists activites_user_idx on public.activites(user_id, date desc);
+create index if not exists activites_date_idx on public.activites(date desc);
 
 -- Date de modification automatique
 create or replace function public.maj_updated_at() returns trigger language plpgsql as $$
@@ -47,18 +46,15 @@ create trigger clients_maj before update on public.clients for each row execute 
 drop trigger if exists activites_maj on public.activites;
 create trigger activites_maj before update on public.activites for each row execute function public.maj_updated_at();
 
--- Sécurité : chaque utilisateur ne voit et ne modifie QUE ses propres données
+-- Accès : l'application (clé anon) peut lire et écrire ; rien d'autre n'est exposé
 alter table public.clients enable row level security;
 alter table public.activites enable row level security;
 
-drop policy if exists "clients: propriétaire" on public.clients;
-create policy "clients: propriétaire" on public.clients for all to authenticated
-  using (user_id = auth.uid()) with check (user_id = auth.uid());
-
-drop policy if exists "activites: propriétaire" on public.activites;
-create policy "activites: propriétaire" on public.activites for all to authenticated
-  using (user_id = auth.uid())
-  with check (user_id = auth.uid() and exists (select 1 from public.clients c where c.id = client_id and c.user_id = auth.uid()));
+drop policy if exists "clients: application" on public.clients;
+create policy "clients: application" on public.clients for all to anon, authenticated using (true) with check (true);
+drop policy if exists "activites: application" on public.activites;
+create policy "activites: application" on public.activites for all to anon, authenticated using (true) with check (true);
+grant select, insert, update, delete on public.clients, public.activites to anon, authenticated;
 
 -- Synchronisation en temps réel entre appareils
 do $$ begin

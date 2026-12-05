@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Bell, Database, Download, LogOut, Moon, RefreshCw, Smartphone, UserRound } from "lucide-react";
-import { backend, configModifiable, enregistrerConfig } from "@/lib/backend";
+import { Bell, Database, Download, Moon, RefreshCw, Smartphone } from "lucide-react";
+import { enregistrerConfig } from "@/lib/backend";
 import { useStore } from "@/lib/store";
 import { csvClients, cx, partagerFichier } from "@/lib/utils";
 import { appliquerTheme } from "@/components/Coque";
@@ -19,7 +19,7 @@ function Ligne({ icone, titre, sous, droite, onClick, rouge }: { icone: React.Re
 }
 
 export default function Reglages() {
-  const { user, clients, activites, recharger, synchro, toast, reconfigurer } = useStore();
+  const { clients, activites, recharger, synchro, toast, reconfigurer } = useStore();
   const [theme, setTheme] = useState("auto");
   const [notif, setNotif] = useState<string>("default");
   const [standalone, setStandalone] = useState(false);
@@ -36,16 +36,10 @@ export default function Reglages() {
     toast(r === "granted" ? "Notifications activées ✓" : "Notifications refusées", r === "granted" ? "ok" : "erreur");
   };
   const exporter = () => partagerFichier(`aplacados-clients-${new Date().toISOString().slice(0, 10)}.csv`, csvClients(clients, activites), "text/csv");
-  const deconnexion = async () => { if (confirm("Se déconnecter ?")) await backend()?.deconnexion(); };
 
   return (
     <div>
       <EnTete titre="Réglages" />
-      <div className="verre-fort carte mb-6 flex items-center gap-4 p-4 entre">
-        <div className="grid h-14 w-14 place-items-center rounded-full bg-[var(--verre-ligne)]"><UserRound size={26} /></div>
-        <div className="min-w-0"><div className="font-bold text-[17px]">Mon compte</div><div className="t2 truncate text-[14.5px]">{user?.email}</div></div>
-      </div>
-
       <h2 className="titre-section mb-2.5 px-1">Données</h2>
       <section className="verre carte mb-6 overflow-hidden">
         <Ligne icone={<RefreshCw size={18} className={synchro ? "animate-spin" : ""} />} titre="Synchroniser maintenant" sous={`${clients.length} clients · ${activites.length} notes et activités`} onClick={() => recharger().then(() => toast("Données à jour ✓"))} />
@@ -72,18 +66,17 @@ export default function Reglages() {
               <li>Ouvrez cette page dans <b>Safari</b>.</li>
               <li>Touchez le bouton <b>Partager</b> (carré avec une flèche).</li>
               <li>Choisissez <b>« Sur l'écran d'accueil »</b> puis <b>Ajouter</b>.</li>
-              <li>Ouvrez l'app depuis la nouvelle icône et connectez-vous.</li>
+              <li>Ouvrez l'app depuis la nouvelle icône.</li>
             </ol>
           </section>
         </>
       )}
 
-      <section className="verre carte mb-6 overflow-hidden">
-        {configModifiable() && process.env.NEXT_PUBLIC_DEMO !== "1" && (
-          <Ligne icone={<Database size={18} />} titre="Changer de base Supabase" onClick={() => { if (confirm("Changer la connexion à la base ?")) { enregistrerConfig(null); reconfigurer(); } }} />
-        )}
-        <Ligne icone={<LogOut size={18} />} titre="Se déconnecter" onClick={deconnexion} rouge />
-      </section>
+      {process.env.NEXT_PUBLIC_DEMO !== "1" && (
+        <section className="verre carte mb-6 overflow-hidden">
+          <Ligne icone={<Database size={18} />} titre="Changer de base Supabase" sous="Les clients restent dans la base" onClick={() => { if (confirm("Changer la connexion à la base ?")) { enregistrerConfig(null); localStorage.removeItem("aplacados-cache"); reconfigurer(); } }} />
+        </section>
+      )}
 
       <div className="flex flex-col items-center gap-2 pt-2 pb-4"><Logo taille="sm" /><div className="t3 text-[12.5px]">APLACADOS CLIENTS · version 1.0</div></div>
     </div>

@@ -5,7 +5,6 @@ export type TypeActivite = "note" | "appel" | "whatsapp" | "rdv" | "email" | "re
 
 export interface Client {
   id: string;
-  user_id?: string;
   nom: string;
   societe: string;
   telephone: string;
@@ -23,7 +22,6 @@ export interface Client {
 
 export interface Activite {
   id: string;
-  user_id?: string;
   client_id: string;
   type: TypeActivite;
   contenu: string;
@@ -31,13 +29,8 @@ export interface Activite {
   updated_at?: string;
 }
 
-export type ClientInput = Omit<Client, "id" | "user_id" | "updated_at" | "date_ajout"> & { date_ajout?: string };
-export type ActiviteInput = Omit<Activite, "id" | "user_id" | "updated_at">;
-
-export interface Utilisateur {
-  id: string;
-  email: string;
-}
+export type ClientInput = Omit<Client, "id" | "updated_at" | "date_ajout"> & { date_ajout?: string };
+export type ActiviteInput = Omit<Activite, "id" | "updated_at">;
 
 export type Changement =
   | { table: "clients"; type: "upsert"; row: Client }

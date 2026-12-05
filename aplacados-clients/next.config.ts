@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "/everything/clients";
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "/everything";
 
 const nextConfig: NextConfig = {
   output: "export",

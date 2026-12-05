@@ -1,17 +1,16 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { backend, lireConfig } from "./backend";
-import type { Activite, ActiviteInput, Changement, Client, ClientInput, Statut, TypeActivite, Utilisateur } from "./types";
+import { backend } from "./backend";
+import type { Activite, ActiviteInput, Changement, Client, ClientInput, Statut, TypeActivite } from "./types";
 import { aRelancer, quand, TYPES_CONTACT } from "./utils";
 
-type Etat = "config" | "chargement" | "connexion" | "recuperation" | "pret";
+type Etat = "config" | "chargement" | "pret";
 
 interface Toast { id: number; texte: string; type: "ok" | "erreur" }
 export interface FeuilleNote { clientId: string; note?: Activite; type?: TypeActivite }
 
 interface Store {
   etat: Etat;
-  user: Utilisateur | null;
   clients: Client[];
   activites: Activite[];
   enLigne: boolean;
@@ -45,7 +44,7 @@ interface Store {
 const Ctx = createContext<Store | null>(null);
 export const useStore = () => { const s = useContext(Ctx); if (!s) throw new Error("Store manquant"); return s; };
 
-const CLE_CACHE = (uid: string) => `aplacados-cache-${uid}`;
+const CLE_CACHE = "aplacados-cache";
 const CLE_CONTACT = "aplacados-contact-en-cours";
 
 function fusionner<T extends { id: string }>(liste: T[], row: T): T[] {
@@ -56,7 +55,6 @@ function fusionner<T extends { id: string }>(liste: T[], row: T): T[] {
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [etat, setEtat] = useState<Etat>("chargement");
-  const [user, setUser] = useState<Utilisateur | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
   const [activites, setActivites] = useState<Activite[]>([]);
   const [enLigne, setEnLigne] = useState(true);
@@ -64,7 +62,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [formClient, setFormClient] = useState<{ ouvert: boolean; client?: Client }>({ ouvert: false });
   const [feuilleNote, setFeuilleNote] = useState<FeuilleNote | null>(null);
-  const userRef = useRef<Utilisateur | null>(null);
   const [version, setVersion] = useState(0);
 
   const toast = useCallback((texte: string, type: "ok" | "erreur" = "ok") => {
@@ -74,45 +71,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const recharger = useCallback(async () => {
-    const b = backend(); if (!b || !userRef.current) return;
+    const b = backend(); if (!b) return;
     setSynchro(true);
     try {
       const d = await b.toutCharger();
       setClients(d.clients); setActivites(d.activites); setEnLigne(true);
-      try { localStorage.setItem(CLE_CACHE(userRef.current.id), JSON.stringify({ ...d, le: Date.now() })); } catch { /* espace plein */ }
+      try { localStorage.setItem(CLE_CACHE, JSON.stringify({ ...d, le: Date.now() })); } catch { /* espace plein */ }
     } catch (e) {
       setEnLigne(false);
       toast((e as Error).message, "erreur");
     } finally { setSynchro(false); }
   }, [toast]);
 
-  // Authentification
+  // Démarrage : affichage immédiat depuis le cache, puis chargement depuis la base
   useEffect(() => {
-    const b = backend();
-    if (!b || (!lireConfig() && process.env.NEXT_PUBLIC_DEMO !== "1")) { setEtat("config"); return; }
-    let actif = true;
-    const appliquer = (u: Utilisateur | null) => {
-      userRef.current = u; setUser(u);
-      if (!u) { setClients([]); setActivites([]); setEtat("connexion"); return; }
-      try {
-        const c = JSON.parse(localStorage.getItem(CLE_CACHE(u.id)) || "null");
-        if (c) { setClients(c.clients); setActivites(c.activites); }
-      } catch { /* cache illisible */ }
-      setEtat("pret");
-    };
-    b.session().then(u => { if (actif) { appliquer(u); if (u) recharger(); } }).catch(() => actif && setEtat("connexion"));
-    const stop = b.onAuth((u, evenement) => {
-      if (!actif) return;
-      if (evenement === "PASSWORD_RECOVERY") { userRef.current = u; setUser(u); setEtat("recuperation"); return; }
-      if (evenement === "USER_UPDATED") { appliquer(u); if (u) recharger(); return; }
-      if (evenement === "TOKEN_REFRESHED" || evenement === "INITIAL_SESSION") return;
-      if (u?.id === userRef.current?.id) return;
-      appliquer(u);
-      if (u) recharger();
-    });
-    return () => { actif = false; stop(); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [version]);
+    if (!backend()) { setClients([]); setActivites([]); setEtat("config"); return; }
+    try {
+      const c = JSON.parse(localStorage.getItem(CLE_CACHE) || "null");
+      if (c) { setClients(c.clients); setActivites(c.activites); }
+    } catch { /* cache illisible */ }
+    setEtat("pret");
+    recharger();
+  }, [version, recharger]);
 
   // Synchronisation en temps réel + au retour dans l'app
   useEffect(() => {
@@ -132,10 +112,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // Sauvegarde du cache local à chaque changement
   useEffect(() => {
-    if (etat !== "pret" || !user) return;
-    const t = setTimeout(() => { try { localStorage.setItem(CLE_CACHE(user.id), JSON.stringify({ clients, activites, le: Date.now() })); } catch { /* plein */ } }, 400);
+    if (etat !== "pret") return;
+    const t = setTimeout(() => { try { localStorage.setItem(CLE_CACHE, JSON.stringify({ clients, activites, le: Date.now() })); } catch { /* plein */ } }, 400);
     return () => clearTimeout(t);
-  }, [clients, activites, etat, user]);
+  }, [clients, activites, etat]);
 
   // Pastille sur l'icône de l'app (relances du jour et en retard)
   useEffect(() => {
@@ -254,12 +234,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const valeur = useMemo<Store>(() => ({
-    etat, user, clients, activites, enLigne, synchro, recharger, reconfigurer: () => setVersion(v => v + 1),
+    etat, clients, activites, enLigne, synchro, recharger, reconfigurer: () => setVersion(v => v + 1),
     ajouterClient, modifierClient, changerStatut, supprimerClient, ajouterActivite, modifierActivite, supprimerActivite,
     planifierRelance, relanceFaite, toast, toasts,
     formClient, ouvrirFormClient: c => setFormClient({ ouvert: true, client: c }), fermerFormClient: () => setFormClient({ ouvert: false }),
     feuilleNote, ouvrirNote: f => setFeuilleNote(f), fermerNote: () => setFeuilleNote(null), noterContact,
-  }), [etat, user, clients, activites, enLigne, synchro, recharger, ajouterClient, modifierClient, changerStatut, supprimerClient, ajouterActivite,
+  }), [etat, clients, activites, enLigne, synchro, recharger, ajouterClient, modifierClient, changerStatut, supprimerClient, ajouterActivite,
     modifierActivite, supprimerActivite, planifierRelance, relanceFaite, toast, toasts, formClient, feuilleNote, noterContact]);
 
   return <Ctx.Provider value={valeur}>{children}</Ctx.Provider>;
