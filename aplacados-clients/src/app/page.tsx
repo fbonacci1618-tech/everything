@@ -2,7 +2,7 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, ChevronRight, Search, Sparkles, Trophy, UserPlus, Users, Flame } from "lucide-react";
+import { Bell, ChevronRight, Search, Sparkles, Trophy, UserPlus, Users, Flame, Save } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { TYPES_ACTIVITE, aRelancer, cx, etatRelance, ilYa, quand } from "@/lib/utils";
 import { Avatar, Logo } from "@/components/ui";
@@ -22,7 +22,7 @@ function Tuile({ valeur, libelle, icone, href, accent, sous, i }: { valeur: numb
 }
 
 export default function Tableau() {
-  const { clients, activites, ouvrirFormClient, synchro } = useStore();
+  const { clients, activites, ouvrirFormClient, sauvegardeEnRetard, derniereSauvegarde } = useStore();
   const router = useRouter();
 
   const s = useMemo(() => {
@@ -49,12 +49,21 @@ export default function Tableau() {
     <div>
       <div className="mb-5 flex items-center justify-between entre">
         <Logo taille="sm" />
-        {synchro && <span className="t3 text-[12.5px] font-medium">Synchronisation…</span>}
       </div>
       <header className="mb-5 entre">
         <div className="t2 text-[15px] font-medium first-letter:uppercase">{date}</div>
         <h1 className="grand-titre">{salut}</h1>
       </header>
+
+      {sauvegardeEnRetard && (
+        <Link href="/reglages/" className="verre carte appui mb-4 flex items-center gap-3 p-4 no-underline text-inherit entre" style={{ borderLeft: "4px solid var(--orange, #F59E0B)" }}>
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[rgba(245,158,11,0.14)] text-[#B45309]"><Save size={20} /></div>
+          <div className="min-w-0 flex-1">
+            <div className="font-bold">Pensez à sauvegarder</div>
+            <div className="t2 text-[14px]">{derniereSauvegarde ? `Dernière sauvegarde : ${ilYa(derniereSauvegarde)}` : "Aucune sauvegarde pour l'instant"} · touchez ici</div>
+          </div>
+        </Link>
+      )}
 
       <form onSubmit={e => { e.preventDefault(); const q = new FormData(e.currentTarget).get("q"); router.push(`/clients/?q=${encodeURIComponent(String(q || ""))}`); }}
         className="verre carte flex items-center gap-2 px-4 entre" role="search">

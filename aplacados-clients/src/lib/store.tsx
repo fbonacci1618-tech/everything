@@ -1,10 +1,10 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { backend } from "./backend";
-import type { Activite, ActiviteInput, Changement, Client, ClientInput, Statut, TypeActivite } from "./types";
-import { aRelancer, quand, TYPES_CONTACT } from "./utils";
+import { backend, fichierSauvegarde, getMeta, lireSauvegarde, setMeta } from "./backend";
+import type { Activite, ActiviteInput, Client, ClientInput, Statut, TypeActivite } from "./types";
+import { aRelancer, JOUR, partagerFichier, quand, TYPES_CONTACT } from "./utils";
 
-type Etat = "config" | "chargement" | "pret";
+type Etat = "chargement" | "erreur" | "pret";
 
 interface Toast { id: number; texte: string; type: "ok" | "erreur" }
 export interface FeuilleNote { clientId: string; note?: Activite; type?: TypeActivite }
@@ -13,10 +13,12 @@ interface Store {
   etat: Etat;
   clients: Client[];
   activites: Activite[];
-  enLigne: boolean;
-  synchro: boolean;
   recharger: () => Promise<void>;
-  reconfigurer: () => void;
+  // sauvegarde
+  derniereSauvegarde: string | null;
+  sauvegardeEnRetard: boolean;
+  sauvegarder: () => Promise<void>;
+  restaurer: (f: File) => Promise<void>;
   // clients
   ajouterClient: (c: ClientInput) => Promise<Client>;
   modifierClient: (id: string, patch: Partial<Client>, journal?: string) => Promise<void>;
@@ -44,7 +46,6 @@ interface Store {
 const Ctx = createContext<Store | null>(null);
 export const useStore = () => { const s = useContext(Ctx); if (!s) throw new Error("Store manquant"); return s; };
 
-const CLE_CACHE = "aplacados-cache";
 const CLE_CONTACT = "aplacados-contact-en-cours";
 
 function fusionner<T extends { id: string }>(liste: T[], row: T): T[] {
@@ -57,12 +58,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [etat, setEtat] = useState<Etat>("chargement");
   const [clients, setClients] = useState<Client[]>([]);
   const [activites, setActivites] = useState<Activite[]>([]);
-  const [enLigne, setEnLigne] = useState(true);
-  const [synchro, setSynchro] = useState(false);
+  const [derniereSauvegarde, setDerniereSauvegarde] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [formClient, setFormClient] = useState<{ ouvert: boolean; client?: Client }>({ ouvert: false });
   const [feuilleNote, setFeuilleNote] = useState<FeuilleNote | null>(null);
-  const [version, setVersion] = useState(0);
 
   const toast = useCallback((texte: string, type: "ok" | "erreur" = "ok") => {
     const id = Date.now() + Math.random();
@@ -71,51 +70,44 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const recharger = useCallback(async () => {
-    const b = backend(); if (!b) return;
-    setSynchro(true);
     try {
-      const d = await b.toutCharger();
-      setClients(d.clients); setActivites(d.activites); setEnLigne(true);
-      try { localStorage.setItem(CLE_CACHE, JSON.stringify({ ...d, le: Date.now() })); } catch { /* espace plein */ }
+      const d = await backend().toutCharger();
+      setClients(d.clients); setActivites(d.activites);
+      setDerniereSauvegarde((await getMeta<string>("derniere-sauvegarde")) || null);
+      setEtat("pret");
     } catch (e) {
-      setEnLigne(false);
+      setEtat(x => x === "pret" ? x : "erreur");
       toast((e as Error).message, "erreur");
-    } finally { setSynchro(false); }
+    }
   }, [toast]);
 
-  // Démarrage : affichage immédiat depuis le cache, puis chargement depuis la base
+  // Démarrage : lecture des données enregistrées sur l'appareil
   useEffect(() => {
-    if (!backend()) { setClients([]); setActivites([]); setEtat("config"); return; }
-    try {
-      const c = JSON.parse(localStorage.getItem(CLE_CACHE) || "null");
-      if (c) { setClients(c.clients); setActivites(c.activites); }
-    } catch { /* cache illisible */ }
-    setEtat("pret");
     recharger();
-  }, [version, recharger]);
+    // Demande à Safari de ne jamais effacer les données de l'app
+    navigator.storage?.persist?.().catch(() => {});
+  }, [recharger]);
 
-  // Synchronisation en temps réel + au retour dans l'app
-  useEffect(() => {
-    const b = backend(); if (!b || etat !== "pret") return;
-    const stop = b.ecouter((c: Changement) => {
-      if (c.table === "clients") setClients(l => c.type === "delete" ? l.filter(x => x.id !== c.id) : fusionner(l, c.row));
-      else { setActivites(l => c.type === "delete" ? l.filter(x => x.id !== c.id) : fusionner(l, c.row)); }
-    });
-    const auRetour = () => { if (!document.hidden) recharger(); };
-    const enLigneOk = () => { setEnLigne(true); recharger(); };
-    const horsLigne = () => setEnLigne(false);
-    document.addEventListener("visibilitychange", auRetour);
-    window.addEventListener("online", enLigneOk); window.addEventListener("offline", horsLigne);
-    setEnLigne(navigator.onLine);
-    return () => { stop(); document.removeEventListener("visibilitychange", auRetour); window.removeEventListener("online", enLigneOk); window.removeEventListener("offline", horsLigne); };
-  }, [etat, recharger]);
+  // Sauvegarde dans un fichier (Fichiers, iCloud Drive, WhatsApp, e-mail…)
+  const sauvegarder = useCallback(async () => {
+    const d = new Date(), nom = `aplacados-sauvegarde-${d.toISOString().slice(0, 10)}.json`;
+    const ok = await partagerFichier(nom, fichierSauvegarde({ clients, activites }), "application/json");
+    if (!ok) return;
+    await setMeta("derniere-sauvegarde", d.toISOString()); setDerniereSauvegarde(d.toISOString());
+    toast("Sauvegarde créée ✓");
+  }, [clients, activites, toast]);
 
-  // Sauvegarde du cache local à chaque changement
-  useEffect(() => {
-    if (etat !== "pret") return;
-    const t = setTimeout(() => { try { localStorage.setItem(CLE_CACHE, JSON.stringify({ clients, activites, le: Date.now() })); } catch { /* plein */ } }, 400);
-    return () => clearTimeout(t);
-  }, [clients, activites, etat]);
+  const restaurer = useCallback(async (f: File) => {
+    try {
+      const d = lireSauvegarde(await f.text());
+      if (!confirm(`Remplacer les données actuelles par cette sauvegarde (${d.clients.length} clients) ?`)) return;
+      await backend().remplacerTout(d);
+      await recharger();
+      toast(`Sauvegarde restaurée : ${d.clients.length} clients ✓`);
+    } catch (e) { toast((e as Error).message, "erreur"); }
+  }, [recharger, toast]);
+
+  const sauvegardeEnRetard = clients.length > 0 && (!derniereSauvegarde || Date.now() - new Date(derniereSauvegarde).getTime() > 7 * JOUR);
 
   // Pastille sur l'icône de l'app (relances du jour et en retard)
   useEffect(() => {
@@ -152,13 +144,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [toast]);
 
   const journal = useCallback(async (clientId: string, type: TypeActivite, contenu: string) => {
-    const b = backend()!;
+    const b = backend();
     const a = await b.ajouterActivite({ client_id: clientId, type, contenu, date: new Date().toISOString() });
     setActivites(l => fusionner(l, a));
   }, []);
 
   const ajouterClient = useCallback((c: ClientInput) => garde(async () => {
-    const b = backend()!;
+    const b = backend();
     const row = await b.ajouterClient(c);
     setClients(l => fusionner(l, row));
     await journal(row.id, "systeme", "Client ajouté" + (row.prochaine_relance ? ` · relance prévue ${quand(row.prochaine_relance)}` : ""));
@@ -166,7 +158,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }), [garde, journal]);
 
   const modifierClient = useCallback((id: string, patch: Partial<Client>, texte?: string) => garde(async () => {
-    const row = await backend()!.modifierClient(id, patch);
+    const row = await backend().modifierClient(id, patch);
     setClients(l => fusionner(l, row));
     if (texte) await journal(id, "systeme", texte);
   }), [garde, journal]);
@@ -177,7 +169,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [clients, modifierClient]);
 
   const supprimerClient = useCallback((id: string) => garde(async () => {
-    await backend()!.supprimerClient(id);
+    await backend().supprimerClient(id);
     setClients(l => l.filter(x => x.id !== id)); setActivites(l => l.filter(a => a.client_id !== id));
   }), [garde]);
 
@@ -185,25 +177,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!TYPES_CONTACT.includes(type)) return;
     const c = clients.find(x => x.id === clientId);
     if (c && (!c.dernier_contact || c.dernier_contact < date)) {
-      const row = await backend()!.modifierClient(clientId, { dernier_contact: date });
+      const row = await backend().modifierClient(clientId, { dernier_contact: date });
       setClients(l => fusionner(l, row));
     }
   }, [clients]);
 
   const ajouterActivite = useCallback((a: ActiviteInput) => garde(async () => {
-    const row = await backend()!.ajouterActivite(a);
+    const row = await backend().ajouterActivite(a);
     setActivites(l => fusionner(l, row));
     await majDernierContact(a.client_id, a.type, a.date);
   }), [garde, majDernierContact]);
 
   const modifierActivite = useCallback((id: string, patch: Partial<Activite>) => garde(async () => {
-    const row = await backend()!.modifierActivite(id, patch);
+    const row = await backend().modifierActivite(id, patch);
     setActivites(l => fusionner(l, row));
     if (patch.type && patch.date) await majDernierContact(row.client_id, patch.type, patch.date);
   }), [garde, majDernierContact]);
 
   const supprimerActivite = useCallback((id: string) => garde(async () => {
-    await backend()!.supprimerActivite(id);
+    await backend().supprimerActivite(id);
     setActivites(l => l.filter(x => x.id !== id));
   }), [garde]);
 
@@ -212,7 +204,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const relanceFaite = useCallback((id: string, compteRendu: string) => garde(async () => {
     const maintenant = new Date().toISOString();
-    const row = await backend()!.modifierClient(id, { prochaine_relance: null, relance_note: "", dernier_contact: maintenant });
+    const row = await backend().modifierClient(id, { prochaine_relance: null, relance_note: "", dernier_contact: maintenant });
     setClients(l => fusionner(l, row));
     await journal(id, "relance", compteRendu ? `Relance effectuée · ${compteRendu}` : "Relance effectuée");
   }), [garde, journal]);
@@ -234,12 +226,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const valeur = useMemo<Store>(() => ({
-    etat, clients, activites, enLigne, synchro, recharger, reconfigurer: () => setVersion(v => v + 1),
+    etat, clients, activites, recharger, derniereSauvegarde, sauvegardeEnRetard, sauvegarder, restaurer,
     ajouterClient, modifierClient, changerStatut, supprimerClient, ajouterActivite, modifierActivite, supprimerActivite,
     planifierRelance, relanceFaite, toast, toasts,
     formClient, ouvrirFormClient: c => setFormClient({ ouvert: true, client: c }), fermerFormClient: () => setFormClient({ ouvert: false }),
     feuilleNote, ouvrirNote: f => setFeuilleNote(f), fermerNote: () => setFeuilleNote(null), noterContact,
-  }), [etat, clients, activites, enLigne, synchro, recharger, ajouterClient, modifierClient, changerStatut, supprimerClient, ajouterActivite,
+  }), [etat, clients, activites, recharger, derniereSauvegarde, sauvegardeEnRetard, sauvegarder, restaurer, ajouterClient, modifierClient, changerStatut, supprimerClient, ajouterActivite,
     modifierActivite, supprimerActivite, planifierRelance, relanceFaite, toast, toasts, formClient, feuilleNote, noterContact]);
 
   return <Ctx.Provider value={valeur}>{children}</Ctx.Provider>;

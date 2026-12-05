@@ -1,9 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Bell, Database, Download, Moon, RefreshCw, Smartphone } from "lucide-react";
-import { enregistrerConfig } from "@/lib/backend";
+import { Bell, Download, Moon, Save, Smartphone, Upload } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { csvClients, cx, partagerFichier } from "@/lib/utils";
+import { csvClients, cx, ilYa, partagerFichier } from "@/lib/utils";
 import { appliquerTheme } from "@/components/Coque";
 import { EnTete, Logo } from "@/components/ui";
 
@@ -19,7 +18,7 @@ function Ligne({ icone, titre, sous, droite, onClick, rouge }: { icone: React.Re
 }
 
 export default function Reglages() {
-  const { clients, activites, recharger, synchro, toast, reconfigurer } = useStore();
+  const { clients, activites, toast, sauvegarder, restaurer, derniereSauvegarde, sauvegardeEnRetard } = useStore();
   const [theme, setTheme] = useState("auto");
   const [notif, setNotif] = useState<string>("default");
   const [standalone, setStandalone] = useState(false);
@@ -40,11 +39,23 @@ export default function Reglages() {
   return (
     <div>
       <EnTete titre="Réglages" />
-      <h2 className="titre-section mb-2.5 px-1">Données</h2>
-      <section className="verre carte mb-6 overflow-hidden">
-        <Ligne icone={<RefreshCw size={18} className={synchro ? "animate-spin" : ""} />} titre="Synchroniser maintenant" sous={`${clients.length} clients · ${activites.length} notes et activités`} onClick={() => recharger().then(() => toast("Données à jour ✓"))} />
-        <Ligne icone={<Download size={18} />} titre="Exporter vers Excel" sous="Tous les clients (fichier CSV)" onClick={exporter} />
+      <h2 className="titre-section mb-2.5 px-1">Sauvegarde</h2>
+      <section className="verre carte mb-2 overflow-hidden">
+        <Ligne icone={<Save size={18} />} titre="Sauvegarder maintenant"
+          sous={derniereSauvegarde ? `Dernière : ${ilYa(derniereSauvegarde)}` : "Jamais sauvegardé"} onClick={sauvegarder}
+          droite={sauvegardeEnRetard ? <span className="compteur !static">!</span> : <span className="text-[var(--vert)] font-semibold text-[14px]">✓</span>} />
+        <label className="ligne appui flex w-full cursor-pointer items-center gap-3 px-4 py-3.5 text-left">
+          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--verre-ligne)]"><Upload size={18} /></div>
+          <div className="min-w-0 flex-1"><div className="font-semibold">Restaurer une sauvegarde</div><div className="t2 truncate text-[13.5px]">Remplace les données de cet appareil</div></div>
+          <input type="file" accept=".json,application/json" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) restaurer(f); }} />
+        </label>
+        <Ligne icone={<Download size={18} />} titre="Exporter vers Excel" sous="Liste des clients (fichier CSV)" onClick={exporter} />
       </section>
+      <p className="t2 mb-6 px-1 text-[13px] leading-snug">
+        {clients.length} clients · {activites.length} notes. Les données sont enregistrées uniquement sur cet iPhone.
+        Chaque semaine, touchez « Sauvegarder » et enregistrez le fichier dans <b>Fichiers › iCloud Drive</b> ou envoyez-le-vous par WhatsApp/e-mail.
+        Supprimer l'icône de l'app efface les données : sauvegardez avant.
+      </p>
 
       <h2 className="titre-section mb-2.5 px-1">Affichage et alertes</h2>
       <section className="verre carte mb-6 overflow-hidden">
@@ -72,13 +83,8 @@ export default function Reglages() {
         </>
       )}
 
-      {process.env.NEXT_PUBLIC_DEMO !== "1" && (
-        <section className="verre carte mb-6 overflow-hidden">
-          <Ligne icone={<Database size={18} />} titre="Changer de base Supabase" sous="Les clients restent dans la base" onClick={() => { if (confirm("Changer la connexion à la base ?")) { enregistrerConfig(null); localStorage.removeItem("aplacados-cache"); reconfigurer(); } }} />
-        </section>
-      )}
 
-      <div className="flex flex-col items-center gap-2 pt-2 pb-4"><Logo taille="sm" /><div className="t3 text-[12.5px]">APLACADOS CLIENTS · version 1.0</div></div>
+      <div className="flex flex-col items-center gap-2 pt-2 pb-4"><Logo taille="sm" /><div className="t3 text-[12.5px]">APLACADOS CLIENTS · version 2.0</div></div>
     </div>
   );
 }

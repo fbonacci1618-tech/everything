@@ -1,4 +1,4 @@
-/* APLACADOS CLIENTS : met l'application en cache pour un démarrage rapide (les données viennent de Supabase). */
+/* APLACADOS CLIENTS : met l'application en cache pour un démarrage rapide (les données restent sur l'appareil). */
 const CACHE = "aplacados-clients-v2";
 const BASE = new URL(self.registration.scope).pathname;
 

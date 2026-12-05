@@ -1,9 +1,6 @@
 "use client";
-import { useState } from "react";
-import { Loader2, Database, ShieldAlert } from "lucide-react";
-import { enregistrerConfig, testerConfig } from "@/lib/backend";
-import { useStore } from "@/lib/store";
-import { Champ, Logo } from "./ui";
+import { Loader2, Database } from "lucide-react";
+import { Logo } from "./ui";
 
 function Cadre({ children }: { children: React.ReactNode }) {
   return (
@@ -17,26 +14,12 @@ function Cadre({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function Configuration() {
-  const { reconfigurer } = useStore();
-  const [url, setUrl] = useState(""); const [cle, setCle] = useState("");
-  const [charge, setCharge] = useState(false); const [erreur, setErreur] = useState("");
-  const soumettre = async (e: React.FormEvent) => {
-    e.preventDefault(); setErreur(""); setCharge(true);
-    try { const cfg = { url: url.trim().replace(/\/$/, ""), cle: cle.trim() }; await testerConfig(cfg); enregistrerConfig(cfg); reconfigurer(); }
-    catch (err) { setErreur((err as Error).message); } finally { setCharge(false); }
-  };
+export function ErreurStockage() {
   return (
     <Cadre>
-      <div className="flex items-center gap-3 mb-2"><Database size={22} /><h1 className="text-[22px] font-extrabold tracking-tight">Connexion à la base</h1></div>
-      <p className="t2 mb-5 text-[15px]">Une seule fois : collez l'adresse et la clé « anon public » de votre projet Supabase (Project Settings › API).</p>
-      <form onSubmit={soumettre} className="space-y-4">
-        <Champ label="Project URL"><input className="champ" inputMode="url" autoCapitalize="off" autoCorrect="off" required value={url} onChange={e => setUrl(e.target.value)} placeholder="https://xxxx.supabase.co" /></Champ>
-        <Champ label="Clé anon public"><textarea className="champ !min-h-[90px] font-mono text-[13px]" autoCapitalize="off" autoCorrect="off" spellCheck={false} required value={cle} onChange={e => setCle(e.target.value)} placeholder="eyJhbGciOi…" /></Champ>
-        {erreur && <div className="rounded-xl bg-[rgba(229,72,77,0.1)] px-3.5 py-2.5 text-[14.5px] font-semibold text-[var(--rouge)]">{erreur}</div>}
-        <button className="btn btn-principal w-full" disabled={charge}>{charge && <Loader2 size={18} className="animate-spin" />}Connecter</button>
-      </form>
-      <p className="t2 mt-4 flex gap-2 text-[13px] leading-snug"><ShieldAlert size={16} className="shrink-0 mt-0.5" />Pas de mot de passe : ne partagez jamais cette adresse ni cette clé. Elles restent uniquement sur cet appareil.</p>
+      <div className="flex items-center gap-3 mb-2"><Database size={22} /><h1 className="text-[22px] font-extrabold tracking-tight">Stockage indisponible</h1></div>
+      <p className="t2 text-[15px]">Safari bloque l'enregistrement des données (navigation privée ?). Ouvrez l'app depuis l'icône de l'écran d'accueil, ou désactivez la navigation privée.</p>
+      <button className="btn btn-principal w-full mt-5" onClick={() => location.reload()}>Réessayer</button>
     </Cadre>
   );
 }
