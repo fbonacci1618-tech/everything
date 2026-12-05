@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bell, Home, Plus, Settings, Users } from "lucide-react";
 import { StoreProvider, useStore } from "@/lib/store";
-import { BASE, aRelancer, cx } from "@/lib/utils";
+import { BASE, aRelancer, cx, lienWhatsAppWeb } from "@/lib/utils";
 import { Demarrage, ErreurStockage } from "./Acces";
 import { FeuilleNote, FormulaireClient } from "./Formulaires";
 
@@ -65,12 +65,21 @@ export function Coque({ children }: { children: ReactNode }) {
   useEffect(() => {
     appliquerTheme(); setPret(true);
     const mq = matchMedia("(prefers-color-scheme: dark)"); mq.addEventListener("change", appliquerTheme);
+    // WhatsApp : si l'app WhatsApp ne s'ouvre pas (pas installée), on passe par wa.me
+    const surClic = (e: MouseEvent) => {
+      const a = (e.target as Element)?.closest?.('a[href^="whatsapp:"]') as HTMLAnchorElement | null; if (!a) return;
+      const secours = setTimeout(() => { if (!document.hidden) location.href = lienWhatsAppWeb(a.href); }, 1800);
+      const annuler = () => { if (document.hidden) { clearTimeout(secours); document.removeEventListener("visibilitychange", annuler); } };
+      document.addEventListener("visibilitychange", annuler);
+      window.addEventListener("pagehide", () => clearTimeout(secours), { once: true });
+    };
+    document.addEventListener("click", surClic);
     if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
       navigator.serviceWorker.register(`${BASE}/sw.js`, { scope: `${BASE}/` }).catch(() => {});
       // Ancienne installation (/clients/) : on la retire
       navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => { const p = new URL(r.scope).pathname; if (p.startsWith(`${BASE}/`) && p !== `${BASE}/`) r.unregister(); })).catch(() => {});
     }
-    return () => mq.removeEventListener("change", appliquerTheme);
+    return () => { mq.removeEventListener("change", appliquerTheme); document.removeEventListener("click", surClic); };
   }, []);
   if (!pret) return <Demarrage />;
   return <StoreProvider><Contenu>{children}</Contenu><Toasts /></StoreProvider>;

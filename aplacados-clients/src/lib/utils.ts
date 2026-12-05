@@ -75,7 +75,13 @@ export function numeroInternational(tel: string, indicatif = "212"): string {
   return d;
 }
 export const lienTel = (tel: string) => "tel:" + String(tel || "").replace(/[^\d+]/g, "");
-export const lienWhatsApp = (tel: string, texte?: string) => "https://wa.me/" + numeroInternational(tel) + (texte ? "?text=" + encodeURIComponent(texte) : "");
+/* Ouvre directement l'application WhatsApp sur la conversation du client (sans passer par Safari). */
+export const lienWhatsApp = (tel: string, texte?: string) => "whatsapp://send?phone=" + numeroInternational(tel) + (texte ? "&text=" + encodeURIComponent(texte) : "");
+/* Secours si WhatsApp n'est pas installé : la page web wa.me. */
+export const lienWhatsAppWeb = (lien: string) => {
+  const u = new URL(lien.replace("whatsapp://send", "https://x/")), t = u.searchParams.get("text");
+  return "https://wa.me/" + (u.searchParams.get("phone") || "") + (t ? "?text=" + encodeURIComponent(t) : "");
+};
 export const lienEmail = (email: string) => "mailto:" + email;
 export const numeroWhatsApp = (c: Client) => c.whatsapp || c.telephone;
 

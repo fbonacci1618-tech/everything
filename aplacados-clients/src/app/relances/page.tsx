@@ -24,7 +24,7 @@ function LigneRelance({ c, onFaite }: { c: Client; onFaite: () => void }) {
       </Link>
       <div className="mt-3 flex gap-2">
         {c.telephone && <a href={lienTel(c.telephone)} onClick={() => noterContact(c.id, "appel")} className="btn btn-verre !min-h-[42px] flex-1 !px-2 text-[14px] no-underline"><Phone size={16} />Appeler</a>}
-        {wa && <a href={lienWhatsApp(wa)} target="_blank" rel="noopener" onClick={() => noterContact(c.id, "whatsapp")} className="btn btn-verre !min-h-[42px] flex-1 !px-2 text-[14px] no-underline"><MessageCircle size={16} />WhatsApp</a>}
+        {wa && <a href={lienWhatsApp(wa)} onClick={() => noterContact(c.id, "whatsapp")} className="btn btn-verre !min-h-[42px] flex-1 !px-2 text-[14px] no-underline"><MessageCircle size={16} />WhatsApp</a>}
         <button onClick={() => ouvrirIcs(c)} className="btn btn-verre btn-rond !h-[42px] !w-[42px]" aria-label="Ajouter au Calendrier"><CalendarPlus size={17} /></button>
         <button onClick={onFaite} className="btn btn-principal !min-h-[42px] !px-3.5 text-[14px]"><Check size={16} />Faite</button>
       </div>

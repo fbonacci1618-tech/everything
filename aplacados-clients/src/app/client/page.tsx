@@ -69,10 +69,10 @@ function Fiche() {
         <div className="mt-5 grid grid-cols-4 gap-2">
           {[
             { href: c.telephone ? lienTel(c.telephone) : "", icone: <Phone size={20} />, texte: "Appeler", type: "appel" as const },
-            { href: wa ? lienWhatsApp(wa) : "", icone: <MessageCircle size={20} />, texte: "WhatsApp", type: "whatsapp" as const, ext: true },
+            { href: wa ? lienWhatsApp(wa) : "", icone: <MessageCircle size={20} />, texte: "WhatsApp", type: "whatsapp" as const },
             { href: c.email ? lienEmail(c.email) : "", icone: <Mail size={20} />, texte: "E-mail", type: "email" as const },
           ].map(b => b.href ? (
-            <a key={b.texte} href={b.href} target={b.ext ? "_blank" : undefined} rel="noopener" onClick={() => noterContact(c.id, b.type)}
+            <a key={b.texte} href={b.href} onClick={() => noterContact(c.id, b.type)}
               className="verre carte appui flex flex-col items-center gap-1 py-3 text-[12.5px] font-semibold no-underline text-inherit">{b.icone}{b.texte}</a>
           ) : (
             <div key={b.texte} className="verre carte flex flex-col items-center gap-1 py-3 text-[12.5px] font-semibold opacity-40">{b.icone}{b.texte}</div>

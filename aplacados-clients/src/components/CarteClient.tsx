@@ -29,7 +29,7 @@ export function CarteClient({ c, index = 0 }: { c: Client; index?: number }) {
       </Link>
       <div className="flex shrink-0 gap-2">
         {c.telephone && <a href={lienTel(c.telephone)} onClick={() => noterContact(c.id, "appel")} className="btn btn-verre btn-rond appui" aria-label={`Appeler ${c.nom}`}><Phone size={18} /></a>}
-        {wa && <a href={lienWhatsApp(wa)} target="_blank" rel="noopener" onClick={() => noterContact(c.id, "whatsapp")} className="btn btn-verre btn-rond appui text-[#128C4A]" aria-label={`WhatsApp ${c.nom}`}><MessageCircle size={18} /></a>}
+        {wa && <a href={lienWhatsApp(wa)} onClick={() => noterContact(c.id, "whatsapp")} className="btn btn-verre btn-rond appui text-[#128C4A]" aria-label={`WhatsApp ${c.nom}`}><MessageCircle size={18} /></a>}
       </div>
     </div>
   );
