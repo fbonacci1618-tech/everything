@@ -128,3 +128,7 @@ export async function partagerFichier(nom: string, contenu: BlobPart, type: stri
 }
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
+
+/* Vrai quand l'app est ouverte depuis l'icône de l'écran d'accueil (plein écran, sans les barres de Safari). */
+export const estInstallee = () => typeof window !== "undefined" &&
+  (matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);

@@ -1,10 +1,10 @@
 "use client";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, ChevronRight, Search, Sparkles, Trophy, UserPlus, Users, Flame, Save } from "lucide-react";
+import { Bell, ChevronRight, Search, Sparkles, Trophy, UserPlus, Users, Flame, Save, Maximize, X } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { TYPES_ACTIVITE, aRelancer, cx, etatRelance, ilYa, quand } from "@/lib/utils";
+import { TYPES_ACTIVITE, aRelancer, cx, estInstallee, etatRelance, ilYa, quand } from "@/lib/utils";
 import { Avatar, Logo } from "@/components/ui";
 
 function Tuile({ valeur, libelle, icone, href, accent, sous, i }: { valeur: number | string; libelle: string; icone: React.ReactNode; href: string; accent: string; sous?: string; i: number }) {
@@ -24,6 +24,8 @@ function Tuile({ valeur, libelle, icone, href, accent, sous, i }: { valeur: numb
 export default function Tableau() {
   const { clients, activites, ouvrirFormClient, sauvegardeEnRetard, derniereSauvegarde } = useStore();
   const router = useRouter();
+  const [proposerPleinEcran, setProposerPleinEcran] = useState(false);
+  useEffect(() => { setProposerPleinEcran(!estInstallee() && localStorage.getItem("aplacados-plein-ecran-vu") !== "1"); }, []);
 
   const s = useMemo(() => {
     const d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0);
@@ -54,6 +56,16 @@ export default function Tableau() {
         <div className="t2 text-[15px] font-medium first-letter:uppercase">{date}</div>
         <h1 className="grand-titre">{salut}</h1>
       </header>
+
+      {proposerPleinEcran && (
+        <div className="verre carte mb-4 flex items-center gap-3 p-4 entre">
+          <Link href="/reglages/#installer" className="flex min-w-0 flex-1 items-center gap-3 no-underline text-inherit">
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--verre-ligne)]"><Maximize size={20} /></div>
+            <div className="min-w-0"><div className="font-bold">Passer en plein écran</div><div className="t2 text-[14px]">Ajoutez l'app à l'écran d'accueil · touchez ici</div></div>
+          </Link>
+          <button className="btn btn-lien !px-1" aria-label="Masquer" onClick={() => { localStorage.setItem("aplacados-plein-ecran-vu", "1"); setProposerPleinEcran(false); }}><X size={18} /></button>
+        </div>
+      )}
 
       {sauvegardeEnRetard && (
         <Link href="/reglages/" className="verre carte appui mb-4 flex items-center gap-3 p-4 no-underline text-inherit entre" style={{ borderLeft: "4px solid var(--orange, #F59E0B)" }}>

@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Bell, Download, Moon, Save, Smartphone, Upload } from "lucide-react";
+import { Bell, Download, Maximize, Moon, Save, Smartphone, Upload } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { csvClients, cx, ilYa, partagerFichier } from "@/lib/utils";
+import { csvClients, cx, estInstallee, ilYa, partagerFichier } from "@/lib/utils";
 import { appliquerTheme } from "@/components/Coque";
 import { EnTete, Logo } from "@/components/ui";
 
@@ -22,10 +22,24 @@ export default function Reglages() {
   const [theme, setTheme] = useState("auto");
   const [notif, setNotif] = useState<string>("default");
   const [standalone, setStandalone] = useState(false);
+  const [pleinEcranDispo, setPleinEcranDispo] = useState(false);
+  const [pleinEcran, setPleinEcran] = useState(false);
+  const basculerPleinEcran = async () => {
+    if (standalone && !pleinEcranDispo) return toast("L'app est déjà en plein écran ✓");
+    if (pleinEcranDispo) {
+      try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); }
+      catch { toast("Plein écran refusé par le navigateur", "erreur"); }
+      return;
+    }
+    document.getElementById("installer")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
   useEffect(() => {
     setTheme(localStorage.getItem("aplacados-theme") || "auto");
     setNotif("Notification" in window ? Notification.permission : "indisponible");
-    setStandalone(matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
+    setStandalone(estInstallee());
+    setPleinEcranDispo(!!document.fullscreenEnabled);
+    const maj = () => setPleinEcran(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", maj); return () => document.removeEventListener("fullscreenchange", maj);
   }, []);
 
   const changerTheme = (t: string) => { localStorage.setItem("aplacados-theme", t); setTheme(t); appliquerTheme(); };
@@ -63,6 +77,10 @@ export default function Reglages() {
           <select className="champ !min-h-[38px] !w-auto !py-1.5 !text-[15px]" value={theme} onChange={e => changerTheme(e.target.value)} aria-label="Apparence">
             <option value="auto">Automatique</option><option value="clair">Clair</option><option value="sombre">Sombre</option>
           </select>} />
+        <Ligne icone={<Maximize size={18} />} titre="Plein écran"
+          sous={pleinEcran || (standalone && !pleinEcranDispo) ? "Activé" : pleinEcranDispo ? "Masquer les barres du navigateur" : "Ajoutez l'app à l'écran d'accueil (voir ci-dessous)"}
+          onClick={basculerPleinEcran}
+          droite={pleinEcran || (standalone && !pleinEcranDispo) ? <span className="text-[var(--vert)] font-semibold text-[14px]">✓</span> : undefined} />
         <Ligne icone={<Bell size={18} />} titre="Notifications de relance"
           sous={notif === "granted" ? "Activées" : notif === "denied" ? "Refusées (Réglages de l'iPhone › Notifications)" : "Alerte quand une relance arrive, app ouverte"}
           onClick={notif === "granted" ? undefined : activerNotif} droite={notif === "granted" ? <span className="text-[var(--vert)] font-semibold text-[14px]">✓</span> : undefined} />
@@ -70,14 +88,14 @@ export default function Reglages() {
 
       {!standalone && (
         <>
-          <h2 className="titre-section mb-2.5 px-1">Installer sur l'iPhone</h2>
-          <section className="verre carte mb-6 p-4 text-[15px] leading-relaxed">
+          <h2 className="titre-section mb-2.5 px-1">Plein écran sur l'iPhone</h2>
+          <section id="installer" className="verre carte mb-6 p-4 text-[15px] leading-relaxed">
             <div className="mb-2 flex items-center gap-2 font-bold"><Smartphone size={18} />Ajouter à l'écran d'accueil</div>
             <ol className="t2 list-decimal space-y-1 pl-5">
               <li>Ouvrez cette page dans <b>Safari</b>.</li>
               <li>Touchez le bouton <b>Partager</b> (carré avec une flèche).</li>
               <li>Choisissez <b>« Sur l'écran d'accueil »</b> puis <b>Ajouter</b>.</li>
-              <li>Ouvrez l'app depuis la nouvelle icône.</li>
+              <li>Ouvrez l'app depuis la nouvelle icône : elle s'affiche en plein écran, sans les barres de Safari.</li>
             </ol>
           </section>
         </>
