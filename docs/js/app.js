@@ -1,7 +1,7 @@
 /* Aplacados Commercial : application locale, sans serveur de données. */
 "use strict";
 
-const VERSION = "1.2.0";
+const VERSION = "1.2.1";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -19,8 +19,9 @@ const MODELES = [
   { t: "Attente fournisseur", m: "Bonjour {prénom}, nous attendons le retour de notre fournisseur pour {produit}. Je vous recontacte dès que j'ai les informations.\n{commercial} – Aplacados" },
   { t: "Remerciement", m: "Bonjour {prénom}, merci pour votre confiance ! Nous vous contacterons très vite pour organiser les travaux.\n{commercial} – Aplacados" }
 ];
-const DEFAULTS = { indicatif: "212", alerte: 60, icsMode: "A", theme: "auto", tva: 20, devise: "DH", validite: 30, relanceJours: 3,
-  compteurDevis: 0, commercial: { nom: "", tel: "", email: "" }, entreprise: { adresse: "", ice: "", conditions: "Acompte de 30 % à la commande. Solde à la fin des travaux." },
+const DEFAULTS = { indicatif: "212", alerte: 60, icsMode: "A", theme: "auto", tva: 20, devise: "MAD", validite: 30, relanceJours: 3,
+  compteurDevis: 0, commercial: { nom: "", tel: "", email: "" },
+  entreprise: { nom: "APLACADOS SARL AU", adresse: "Rue Bani Marine Imm Laalaj\nEtage 2 Appt 15 - Oujda, Maroc", ice: "RC: 42547    ICE: 003463495000037", tel: "00212667804890", conditions: "" },
   modeles: MODELES };
 
 const S = { clients: [], fournisseurs: [], rappels: [], settings: { ...DEFAULTS }, lastBackup: null, logo: null,
@@ -81,6 +82,9 @@ async function charger() {
   const st = await DB.getMeta("settings", {});
   S.settings = { ...DEFAULTS, ...st, commercial: { ...DEFAULTS.commercial, ...(st.commercial || {}) }, entreprise: { ...DEFAULTS.entreprise, ...(st.entreprise || {}) } };
   if (!Array.isArray(S.settings.modeles) || !S.settings.modeles.length) S.settings.modeles = MODELES;
+  for (const k of ["nom", "adresse", "ice", "tel"]) if (!S.settings.entreprise[k]) S.settings.entreprise[k] = DEFAULTS.entreprise[k];
+  if (S.settings.entreprise.conditions === "Acompte de 30 % à la commande. Solde à la fin des travaux.") S.settings.entreprise.conditions = "";
+  if (S.settings.devise === "DH") S.settings.devise = "MAD";
   S.lastBackup = await DB.getMeta("lastBackup", null);
   for (const c of S.clients) if (migrerClient(c)) await DB.put("clients", c);
   for (const f of S.fournisseurs) if (!Array.isArray(f.tarifs)) f.tarifs = [];
@@ -733,19 +737,25 @@ function formProfil() {
       <label class="champ">Mon nom<input name="nom" value="${esc(st.commercial.nom)}" autocomplete="name"></label>
       <label class="champ">Mon téléphone<input name="tel" type="tel" value="${esc(st.commercial.tel)}"></label>
       <label class="champ">Mon e-mail<input name="email" type="email" value="${esc(st.commercial.email)}"></label>
+      <h2 class="sec">En-tête du devis</h2>
+      <label class="champ">Raison sociale<input name="enom" value="${esc(st.entreprise.nom)}"></label>
       <label class="champ">Adresse de l'entreprise<textarea name="adresse" rows="2">${esc(st.entreprise.adresse)}</textarea></label>
-      <label class="champ">Identifiants (ICE, RC, IF…)<input name="ice" value="${esc(st.entreprise.ice)}"></label>
-      <label class="champ">Devise<select name="devise">${["DH", "€"].map(v => `<option ${v === st.devise ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+      <label class="champ">RC / ICE<input name="ice" value="${esc(st.entreprise.ice)}"></label>
+      <label class="champ">Téléphone de l'entreprise<input name="etel" type="tel" value="${esc(st.entreprise.tel)}"></label>
+      <label class="champ">Prochain numéro de devis<input name="prochain" inputmode="numeric" value="${(st.compteurDevis || 0) + 1}"></label>
+      <div class="cs">Le devis sera numéroté DEV-${new Date().getFullYear()}-${String((st.compteurDevis || 0) + 1).padStart(4, "0")}.</div>
+      <label class="champ">Devise<select name="devise">${["MAD", "DH", "€"].map(v => `<option ${v === st.devise ? "selected" : ""}>${v}</option>`).join("")}</select></label>
       <label class="champ">TVA (%)<input name="tva" inputmode="decimal" value="${esc(String(st.tva).replace(".", ","))}"></label>
       <label class="champ">Validité des devis (jours)<input name="validite" inputmode="numeric" value="${esc(st.validite)}"></label>
-      <label class="champ">Conditions (bas du devis)<textarea name="conditions" rows="3">${esc(st.entreprise.conditions)}</textarea></label>
+      <label class="champ">Conditions (bas du devis, facultatif)<textarea name="conditions" rows="3">${esc(st.entreprise.conditions)}</textarea></label>
       <button class="btn principal">Enregistrer</button>
     </form>`, f => {
     $("#fProf", f).onsubmit = async e => {
       e.preventDefault();
       const v = valeurs(e.target);
       st.commercial = { nom: v.nom.trim(), tel: v.tel.trim(), email: v.email.trim() };
-      st.entreprise = { adresse: v.adresse.trim(), ice: v.ice.trim(), conditions: v.conditions.trim() };
+      st.entreprise = { nom: v.enom.trim(), adresse: v.adresse.trim(), ice: v.ice.trim(), tel: v.etel.trim(), conditions: v.conditions.trim() };
+      const prochain = Math.round(num(v.prochain)); if (prochain >= 1) st.compteurDevis = prochain - 1;
       st.devise = v.devise; st.tva = num(v.tva); st.validite = Math.max(1, Math.round(num(v.validite)) || 30);
       await sauverReglages(); fermerFeuille(); rendre(true); toast("Profil enregistré ✓");
     };
@@ -791,7 +801,7 @@ function formDevis(c, d) {
       if (!r.ls.length || !r.ht) return alert("Ajoutez au moins une ligne avec une quantité et un prix.");
       appliquer(r);
       const nouveauNum = !d.devisNum;
-      if (nouveauNum) { st.compteurDevis = (st.compteurDevis || 0) + 1; d.devisNum = `D-${new Date().getFullYear()}-${String(st.compteurDevis).padStart(3, "0")}`; }
+      if (nouveauNum) { st.compteurDevis = (st.compteurDevis || 0) + 1; d.devisNum = `DEV-${new Date().getFullYear()}-${String(st.compteurDevis).padStart(4, "0")}`; }
       d.devisDate = new Date().toISOString();
       const fichier = new File([pdfDevis(c, d)], `Devis-${d.devisNum}-${c.nom.replace(/[^\w-]+/g, "-")}.pdf`, { type: "application/pdf" });
       const envoye = partagerOuTelecharger(fichier); // appelé tout de suite (exigence d'iOS)
@@ -811,70 +821,114 @@ function formDevis(c, d) {
   });
 }
 
-function pdfDevis(c, d) {
-  const st = S.settings, doc = new PDF.Doc();
-  const NUIT = [15, 22, 38], TURQ = [117, 205, 215], GRIS = [95, 105, 118], CLAIR = [234, 246, 248], BLANC = [255, 255, 255];
-  const G = 40, D = 555;
-  const entete = () => { doc.rect(0, 732, 595, 110, TURQ); if (S.logo) doc.image(117.5, 745, 360, 360 * 325 / 1340); };
-  entete();
-  let y = 700;
-  doc.texte(G, y, `DEVIS N° ${d.devisNum}`, 18, true, NUIT);
-  doc.texteD(D, y + 4, "Date : " + new Date(d.devisDate).toLocaleDateString("fr-FR"), 10, false, GRIS);
-  doc.texteD(D, y - 10, `Valable ${st.validite} jours`, 10, false, GRIS);
-  y -= 34;
-  const em = ["Aplacados", "Second Œuvre et Aménagement Intérieur", st.commercial.nom && "Commercial : " + st.commercial.nom,
-    st.commercial.tel && "Tél. : " + st.commercial.tel, st.commercial.email, ...PDF.couper(st.entreprise.adresse, 230, 9), st.entreprise.ice].filter(Boolean);
-  const cl = [c.nom, c.tel && "Tél. : " + c.tel, ...PDF.couper(c.adresse, 220, 9), c.ville].filter(Boolean);
-  doc.texte(G, y, "ÉMETTEUR", 8, true, GRIS); doc.texte(320, y, "CLIENT", 8, true, GRIS);
-  const hBloc = Math.max(em.length, cl.length) * 13 + 14;
-  doc.rect(310, y - hBloc + 2, D - 310 + 4, hBloc - 8, CLAIR);
-  em.forEach((t, i) => doc.texte(G, y - 15 - i * 13, t, i === 0 ? 11 : 9, i === 0, NUIT));
-  cl.forEach((t, i) => doc.texte(320, y - 15 - i * 13, t, i === 0 ? 11 : 9, i === 0, NUIT));
-  y -= hBloc + 16;
-  const objet = [d.produit, d.couleur, d.dimensions].filter(Boolean).join(" · ");
-  if (objet) { doc.texte(G, y, "Objet : ", 10, true, NUIT); doc.texte(G + 42, y, objet, 10, false, NUIT); y -= 22; }
-
-  const X = { qte: 345, unite: 355, pu: 470, tot: D };
-  const enteteTable = () => {
-    doc.rect(G - 4, y - 6, D - G + 8, 20, NUIT);
-    doc.texte(G, y, "Désignation", 9, true, BLANC); doc.texteD(X.qte, y, "Qté", 9, true, BLANC);
-    doc.texte(X.unite, y, "Unité", 9, true, BLANC); doc.texteD(X.pu, y, "P.U. HT", 9, true, BLANC); doc.texteD(X.tot, y, "Total HT", 9, true, BLANC);
-    y -= 22;
+/* Montant en toutes lettres (français) */
+function enLettres(n) {
+  const U = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize", "dix-sept", "dix-huit", "dix-neuf"];
+  const DZ = ["", "", "vingt", "trente", "quarante", "cinquante", "soixante"];
+  const m100 = x => {
+    if (x < 20) return U[x];
+    let d = Math.floor(x / 10), u = x % 10;
+    if (d === 7 || d === 9) { d--; u += 10; }
+    const base = d === 8 ? "quatre-vingt" : DZ[d];
+    if (u === 0) return d === 8 ? "quatre-vingts" : base;
+    if (d !== 8 && (u === 1 || (u === 11 && d === 6))) return base + " et " + U[u];
+    return base + "-" + U[u];
   };
-  const nombre = n => Number(n).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
-  const prix = n => Number(n).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  enteteTable();
+  const m1000 = x => {
+    const c = Math.floor(x / 100), r = x % 100;
+    if (!c) return m100(r);
+    const s = c === 1 ? "cent" : U[c] + " cent";
+    return r ? s + " " + m100(r) : (c > 1 ? s + "s" : s);
+  };
+  const sansS = t => t.replace(/(cent|vingt)s$/, "$1");
+  if (n === 0) return "zéro";
+  const parts = [], mds = Math.floor(n / 1e9), mns = Math.floor(n / 1e6) % 1000, mil = Math.floor(n / 1000) % 1000, r = n % 1000;
+  if (mds) parts.push(m1000(mds) + " milliard" + (mds > 1 ? "s" : ""));
+  if (mns) parts.push(m1000(mns) + " million" + (mns > 1 ? "s" : ""));
+  if (mil) parts.push(mil === 1 ? "mille" : sansS(m1000(mil)) + " mille");
+  if (r) parts.push(m1000(r));
+  return parts.join(" ");
+}
+function sommeEnLettres(montant) {
+  const euro = S.settings.devise === "€";
+  const entier = Math.floor(Math.round(montant * 100) / 100), cts = Math.round((montant - entier) * 100);
+  const unite = euro ? "euro" : "dirham";
+  let t = enLettres(entier) + (entier >= 1e6 && entier % 1e6 === 0 ? " de " : " ") + unite + (entier > 1 ? "s" : "");
+  if (cts) t += " et " + enLettres(cts) + " centime" + (cts > 1 ? "s" : "");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+function pdfDevis(c, d) {
+  const st = S.settings, e = st.entreprise, doc = new PDF.Doc();
+  const NOIR = [17, 24, 39], GRIS = [107, 114, 128], BLEU = [45, 99, 200], FOND = [237, 240, 244], LIGNE = [226, 229, 234],
+        TURQ = [117, 205, 215], CYAN = [34, 195, 214];
+  const G = 51, D = 547, X = { n: 54, des: 71, qte: 365, pu: 455, tot: D };
+  const nb2 = n => Number(n).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const unite = u => u === "u" ? "U" : u === "forfait" ? "Forf." : u;
+
+  // En-tête : logo APLAC▲DOS et coordonnées de l'entreprise
+  const T = 17, y0 = 788, wA = PDF.largeur("APLAC", T, true) * 0.925;
+  doc.texte(G, y0, "APLAC", T, true, NOIR);
+  const tx = G + wA + 1, tw = T * 0.62;
+  doc.poly([[tx, y0], [tx + tw, y0], [tx + tw / 2, y0 + T * 0.72]], CYAN);
+  doc.texte(tx + tw + 1, y0, "DOS", T, true, NOIR);
+  let yd = 799;
+  doc.texte(353, yd, e.nom, 10, true, NOIR); yd -= 15;
+  [...String(e.adresse || "").split(/\n/), e.ice, e.tel && "Tél: " + e.tel].filter(Boolean).forEach(t => { doc.texte(353, yd, t, 8, false, GRIS); yd -= 12.5; });
+  doc.trait(G, 722, D, 722, LIGNE, 0.8);
+
+  // Client et devis
+  doc.texte(G, 694, "CLIENT", 10.5, true, BLEU);
+  doc.texte(353, 694, "DEVIS", 10.5, true, BLEU);
+  PDF.couper(c.nom, 270, 9.5, true).forEach((t, i) => doc.texte(G, 671 - i * 12, t, 9.5, true, NOIR));
+  doc.texte(353, 671, "Devis N°", 9, false, GRIS); doc.texte(353 + PDF.largeur("Devis N°", 9) + 10, 671, d.devisNum, 9, true, NOIR);
+  doc.texte(353, 651, "Date", 9, false, GRIS); doc.texte(353 + PDF.largeur("Date", 9) + 9, 651, new Date(d.devisDate).toLocaleDateString("fr-FR"), 9, true, NOIR);
+
+  // Tableau
+  let y;
+  const enteteTable = haut => {
+    doc.rect(G, haut - 21, D - G, 21, FOND);
+    const b = haut - 14;
+    doc.texte(X.n, b, "N°", 8, true, GRIS); doc.texte(X.des, b, "Designation", 8, true, GRIS);
+    doc.texteD(X.qte, b, "Qté", 8, true, GRIS); doc.texteD(X.pu, b, "P.U H.T", 8, true, GRIS); doc.texteD(X.tot, b, "Total", 8, true, GRIS);
+    y = haut - 21;
+  };
+  enteteTable(645);
   let ht = 0;
   d.lignes.forEach((l, i) => {
-    const txt = PDF.couper(l.d || "-", 280, 9.5);
-    const h = txt.length * 12 + 8;
-    if (y - h < 190) { doc.nouvellePage(); y = 790; enteteTable(); }
-    if (i % 2) doc.rect(G - 4, y - h + 10, D - G + 8, h, CLAIR);
-    txt.forEach((t, k) => doc.texte(G, y - k * 12, t, 9.5, false, NUIT));
-    const tot = l.q * l.pu; ht += tot;
-    doc.texteD(X.qte, y, nombre(l.q), 9.5, false, NUIT); doc.texte(X.unite, y, l.u, 9.5, false, NUIT);
-    doc.texteD(X.pu, y, prix(l.pu), 9.5, false, NUIT); doc.texteD(X.tot, y, prix(tot), 9.5, true, NUIT);
+    const txt = PDF.couper(l.d || "-", 228, 9);
+    const h = 19 + (txt.length - 1) * 13 + 16;
+    if (y - h < 150) { doc.nouvellePage(); enteteTable(800); }
+    const b = y - 19, tot = l.q * l.pu; ht += tot;
+    doc.texte(X.n, b, String(i + 1), 8, false, GRIS);
+    txt.forEach((t, k) => doc.texte(X.des, b - k * 13, t, 9, false, NOIR));
+    doc.texteD(X.qte, b, `${nb2(l.q)} ${unite(l.u)}`, 9, false, NOIR);
+    doc.texteD(X.pu, b, `${nb2(l.pu)} ${st.devise}`, 9, false, NOIR);
+    doc.texteD(X.tot, b, `${nb2(tot)} ${st.devise}`, 9, true, NOIR);
     y -= h;
+    doc.trait(G, y, D, y, LIGNE, 0.8);
   });
-  doc.trait(G - 4, y + 8, D + 4, y + 8, TURQ, 1);
-  if (y < 200) { doc.nouvellePage(); y = 790; }
+
+  // Totaux (style Aplacados Commercial)
+  if (y < 230) { doc.nouvellePage(); y = 800; }
   const tva = d.tva ?? st.tva, ttc = ht * (1 + tva / 100);
-  y -= 12;
-  doc.texte(350, y, "Total HT", 10, false, GRIS); doc.texteD(D, y, argent(ht), 10, false, NUIT); y -= 16;
-  doc.texte(350, y, `TVA ${tva.toLocaleString("fr-FR")} %`, 10, false, GRIS); doc.texteD(D, y, argent(ttc - ht), 10, false, NUIT); y -= 26;
+  y -= 24;
+  doc.texte(350, y, "Total HT", 10, false, GRIS); doc.texteD(D, y, argent(ht), 10, false, NOIR); y -= 16;
+  doc.texte(350, y, `TVA ${tva.toLocaleString("fr-FR")} %`, 10, false, GRIS); doc.texteD(D, y, argent(ttc - ht), 10, false, NOIR); y -= 26;
   doc.rect(340, y - 8, D - 340 + 4, 26, TURQ);
-  doc.texte(350, y, "Total TTC", 12, true, NUIT); doc.texteD(D - 6, y, argent(ttc), 12, true, NUIT);
-  y -= 40;
-  if (st.entreprise.conditions) {
-    doc.texte(G, y, "Conditions", 9, true, NUIT); y -= 13;
-    PDF.couper(st.entreprise.conditions, 280, 8.5).forEach(t => { doc.texte(G, y, t, 8.5, false, GRIS); y -= 11; });
+  doc.texte(350, y, "Total TTC", 12, true, NOIR); doc.texteD(D - 6, y, argent(ttc), 12, true, NOIR);
+
+  // Somme en lettres
+  y -= 44;
+  doc.trait(G, y, 256, y, NOIR, 0.9);
+  y -= 20;
+  doc.texte(G, y, "Arrêté le présent devis à la somme de", 8.5, false, NOIR); y -= 13.5;
+  PDF.couper(sommeEnLettres(Math.round(ttc * 100) / 100), 440, 8.5).forEach(t => { doc.texte(G, y, t, 8.5, false, NOIR); y -= 13.5; });
+  if (e.conditions) {
+    y -= 12;
+    PDF.couper(e.conditions, 440, 8).forEach(t => { doc.texte(G, y, t, 8, false, GRIS); y -= 11; });
   }
-  const yS = Math.min(y + (st.entreprise.conditions ? 24 + 11 * PDF.couper(st.entreprise.conditions, 280, 8.5).length : 0), 150);
-  doc.cadre(340, yS - 80, D - 340 + 4, 80, GRIS);
-  doc.texte(348, yS - 14, "Bon pour accord", 9, true, NUIT);
-  doc.texte(348, yS - 26, "Date et signature du client", 8, false, GRIS);
-  doc.texte(G, 30, "Aplacados · Service Commercial · Devis " + d.devisNum, 7.5, false, GRIS);
-  return doc.construire(S.logo ? { bytes: S.logo, w: 1340, h: 325 } : null);
+  return doc.construire(null);
 }
 
 /* ---------- Calendrier (.ics) ---------- */
@@ -1198,7 +1252,6 @@ document.addEventListener("change", async e => {
   catch (e) { $("#vue").innerHTML = vide("Impossible d'ouvrir le stockage de l'iPhone. Fermez et rouvrez l'app."); console.error(e); return; }
   appliquerTheme();
   rendre(false);
-  fetch("img/logo-devis.jpg").then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (b) S.logo = new Uint8Array(b); }).catch(() => {});
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("#feuille")) rendre(true); });
 

@@ -51,6 +51,7 @@ const PDF = (() => {
       this.c.push(`${rgb(couleur)} rg BT /${gras ? "F2" : "F1"} ${taille} Tf ${x.toFixed(2)} ${y.toFixed(2)} Td (${enc(s)}) Tj ET`);
     }
     texteD(xd, y, s, taille = 10, gras = false, couleur) { this.texte(xd - largeur(s, taille, gras), y, s, taille, gras, couleur); }
+    poly(pts, couleur) { this.c.push(`${rgb(couleur)} rg ` + pts.map(([x, y], i) => `${x.toFixed(2)} ${y.toFixed(2)} ${i ? "l" : "m"}`).join(" ") + " h f"); }
     rect(x, y, w, h, couleur) { this.c.push(`${rgb(couleur)} rg ${x.toFixed(2)} ${y.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f`); }
     cadre(x, y, w, h, couleur, ep = 0.8) { this.c.push(`${rgb(couleur)} RG ${ep} w ${x.toFixed(2)} ${y.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re S`); }
     trait(x1, y1, x2, y2, couleur, ep = 0.5) { this.c.push(`${rgb(couleur)} RG ${ep} w ${x1.toFixed(2)} ${y1.toFixed(2)} m ${x2.toFixed(2)} ${y2.toFixed(2)} l S`); }

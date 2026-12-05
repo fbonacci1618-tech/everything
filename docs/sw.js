@@ -1,5 +1,5 @@
 /* Permet à l'app de fonctionner sans internet : les fichiers de l'app sont gardés sur l'iPhone. */
-const CACHE = "aplacados-v1.2.0";
+const CACHE = "aplacados-v1.2.1";
 const FICHIERS = ["./", "index.html", "app.css", "js/db.js", "js/app.js", "js/pdf.js", "img/logo-devis.jpg", "manifest.webmanifest",
   "img/header.png", "img/header-glass.png", "img/apple-touch-icon.png", "img/icon-192.png", "img/icon-512.png"];
 
