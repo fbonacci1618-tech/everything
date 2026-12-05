@@ -1,9 +1,9 @@
 /* APLACADOS CLIENTS : met l'application en cache pour un démarrage rapide (les données restent sur l'appareil). */
-const CACHE = "aplacados-clients-v2";
+const CACHE = "aplacados-clients-v3";
 const BASE = new URL(self.registration.scope).pathname;
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll([BASE, BASE + "manifest.webmanifest", BASE + "logo.png", BASE + "apple-touch-icon.png"])).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll([BASE, BASE + "manifest.webmanifest", BASE + "apple-touch-icon.png"])).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("aplacados-") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
