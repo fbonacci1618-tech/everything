@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Trash2 } from "lucide-react";
+import { Loader2, ScanLine, Trash2 } from "lucide-react";
+import { scannerCarte } from "@/lib/scan";
 import { useStore } from "@/lib/store";
 import { STATUTS, type Client, type Statut, type TypeActivite } from "@/lib/types";
 import { TYPES_ACTIVITE, TYPES_NOTE, TYPES_PROJET, cx, depuisInput, versInput } from "@/lib/utils";
@@ -11,15 +12,31 @@ import { Champ, Feuille } from "./ui";
 const VIDE = { nom: "", societe: "", telephone: "", whatsapp: "", email: "", ville: "", type_projet: "", statut: "Nouveau" as Statut, relance: "", relance_note: "" };
 
 export function FormulaireClient() {
-  const { formClient, fermerFormClient, ajouterClient, modifierClient, clients } = useStore();
+  const { formClient, fermerFormClient, ajouterClient, modifierClient, ajouterActivite, clients, toast } = useStore();
   const router = useRouter();
   const c = formClient.client;
   const [v, setV] = useState(VIDE);
   const [memeNumero, setMemeNumero] = useState(true);
   const [charge, setCharge] = useState(false);
+  const [scan, setScan] = useState<{ etape: string; p?: number } | null>(null);
+  const [texteScan, setTexteScan] = useState("");
+
+  const scanner = async (f: File) => {
+    setScan({ etape: "Préparation…" });
+    try {
+      const r = await scannerCarte(f, (etape, p) => setScan({ etape, p }));
+      const trouve = (["nom", "societe", "telephone", "email", "ville"] as const).filter(k => r[k]);
+      setV(s => ({ ...s, ...Object.fromEntries(trouve.map(k => [k, r[k]])) }));
+      if (r.whatsapp) { setMemeNumero(false); setV(s => ({ ...s, whatsapp: r.whatsapp! })); }
+      setTexteScan(r.texte);
+      toast(trouve.length ? "Carte lue ✓ Vérifiez les champs" : "Texte lu, mais aucune information reconnue", trouve.length ? "ok" : "erreur");
+    } catch (e) { toast((e as Error).message || "Lecture impossible", "erreur"); }
+    finally { setScan(null); }
+  };
 
   useEffect(() => {
     if (!formClient.ouvert) return;
+    setTexteScan("");
     if (c) {
       setV({ nom: c.nom, societe: c.societe, telephone: c.telephone, whatsapp: c.whatsapp, email: c.email, ville: c.ville, type_projet: c.type_projet,
         statut: c.statut, relance: c.prochaine_relance ? versInput(c.prochaine_relance) : "", relance_note: c.relance_note });
@@ -51,6 +68,7 @@ export function FormulaireClient() {
         fermerFormClient();
       } else {
         const row = await ajouterClient({ ...donnees, dernier_contact: null });
+        if (texteScan) await ajouterActivite({ client_id: row.id, type: "note", contenu: "Carte de visite scannée :\n" + texteScan, date: new Date().toISOString() });
         fermerFormClient();
         router.push(`/client/?id=${row.id}`);
       }
@@ -60,6 +78,19 @@ export function FormulaireClient() {
   return (
     <Feuille ouverte={formClient.ouvert} onFermer={fermerFormClient} titre={c ? "Modifier le client" : "Nouveau client"}>
       <form onSubmit={soumettre} className="space-y-4 pt-1">
+        {!c && (
+          <label className={cx("btn btn-verre w-full appui cursor-pointer", scan && "pointer-events-none opacity-80")}>
+            {scan ? <Loader2 size={19} className="animate-spin" /> : <ScanLine size={19} />}
+            {scan ? `${scan.etape}${scan.p !== undefined ? " " + Math.round(scan.p * 100) + " %" : ""}` : "Scanner une carte de visite"}
+            <input type="file" accept="image/*" hidden disabled={!!scan} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) scanner(f); }} />
+          </label>
+        )}
+        {texteScan && (
+          <details className="verre carte px-4 py-3 text-[14px]">
+            <summary className="cursor-pointer font-semibold">Texte lu sur la carte (gardé en note)</summary>
+            <pre className="t2 mt-2 whitespace-pre-wrap font-sans">{texteScan}</pre>
+          </details>
+        )}
         <Champ label="Nom complet *"><input className="champ" required autoComplete="off" value={v.nom} onChange={maj("nom")} placeholder="Ex. Mme Hafsa Fawzi" /></Champ>
         <Champ label="Société"><input className="champ" autoComplete="off" value={v.societe} onChange={maj("societe")} placeholder="Facultatif" /></Champ>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
