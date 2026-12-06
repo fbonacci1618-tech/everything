@@ -110,4 +110,16 @@ export async function scannerCarte(f: File, progres: (etape: string, p?: number)
   return { ...analyser(texte), texte: texte.trim() };
 }
 
+/* Lecture d'un texte quelconque (document, papier, message…) pour une note. */
+export async function scannerTexte(f: File, progres: (etape: string, p?: number) => void): Promise<string> {
+  progres("Lecture de la photo…");
+  const cv = await charger(f);
+  progres("Lecture du texte…", 0);
+  const brut = await lireTexte(cv, p => progres("Lecture du texte…", p));
+  const texte = brut.replace(/-\n(?=\p{Ll})/gu, "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n")
+    .replace(/(\d\s*)m[?2](?![\p{L}\d])/gu, "$1m²").replace(/(\d\s*)m[?3]\b(?=\s*(?:de|d'))/gu, "$1m³").trim();
+  if (!texte) throw new Error("Aucun texte trouvé. Reprenez la photo bien à plat, avec plus de lumière.");
+  return texte;
+}
+
 export { analyser as _analyser, analyserQR as _analyserQR };

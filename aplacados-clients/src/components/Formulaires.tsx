@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, ScanLine, Trash2 } from "lucide-react";
-import { scannerCarte } from "@/lib/scan";
+import { Loader2, ScanLine, ScanText, Trash2 } from "lucide-react";
+import { scannerCarte, scannerTexte } from "@/lib/scan";
 import { useStore } from "@/lib/store";
 import { STATUTS, type Client, type Statut, type TypeActivite } from "@/lib/types";
 import { TYPES_ACTIVITE, TYPES_NOTE, TYPES_PROJET, cx, depuisInput, versInput } from "@/lib/utils";
@@ -130,7 +130,17 @@ export function FormulaireClient() {
 
 /* ---------- Note personnelle / compte rendu de contact ---------- */
 export function FeuilleNote() {
-  const { feuilleNote, fermerNote, ajouterActivite, modifierActivite, supprimerActivite, clients } = useStore();
+  const { feuilleNote, fermerNote, ajouterActivite, modifierActivite, supprimerActivite, clients, toast } = useStore();
+  const [scan, setScan] = useState<{ etape: string; p?: number } | null>(null);
+  const scanner = async (f: File) => {
+    setScan({ etape: "Préparation…" });
+    try {
+      const t = await scannerTexte(f, (etape, p) => setScan({ etape, p }));
+      setContenu(c => (c.trim() ? c.trimEnd() + "\n\n" : "") + t);
+      toast("Texte ajouté ✓ Vérifiez-le avant d'enregistrer");
+    } catch (e) { toast((e as Error).message || "Lecture impossible", "erreur"); }
+    finally { setScan(null); }
+  };
   const n = feuilleNote?.note;
   const client = clients.find(c => c.id === feuilleNote?.clientId);
   const [type, setType] = useState<TypeActivite>("note");
@@ -172,6 +182,11 @@ export function FeuilleNote() {
         </div>
         <textarea className="champ !min-h-[160px]" autoFocus value={contenu} onChange={e => setContenu(e.target.value)}
           placeholder={type === "appel" ? "Compte rendu de l'appel…" : type === "rdv" ? "Compte rendu du rendez-vous…" : "Ex. Client intéressé par un plafond acoustique. Prévoir un rappel lundi matin."} />
+        <label className={cx("btn btn-verre w-full appui cursor-pointer", scan && "pointer-events-none opacity-80")}>
+          {scan ? <Loader2 size={19} className="animate-spin" /> : <ScanText size={19} />}
+          {scan ? `${scan.etape}${scan.p !== undefined ? " " + Math.round(scan.p * 100) + " %" : ""}` : "Scanner un texte (photo)"}
+          <input type="file" accept="image/*" hidden disabled={!!scan} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) scanner(f); }} />
+        </label>
         <Champ label="Date et heure"><input className="champ" type="datetime-local" value={date} onChange={e => setDate(e.target.value)} /></Champ>
         <button className="btn btn-principal w-full" disabled={charge || !contenu.trim()}>{charge && <Loader2 size={18} className="animate-spin" />}{n ? "Enregistrer" : "Ajouter la note"}</button>
       </form>
