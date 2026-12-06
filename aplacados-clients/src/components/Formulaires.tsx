@@ -98,7 +98,7 @@ export function FormulaireClient() {
           <Champ label="E-mail"><input className="champ" type="email" inputMode="email" autoCapitalize="off" value={v.email} onChange={maj("email")} placeholder="client@exemple.com" /></Champ>
         </div>
         <label className="flex items-center gap-3 px-1 text-[15px] font-medium">
-          <input type="checkbox" className="h-5 w-5 accent-[#0B1B33]" checked={memeNumero} onChange={e => setMemeNumero(e.target.checked)} />
+          <input type="checkbox" className="h-5 w-5 accent-[#0B1B33] dark:accent-[#7FDCE6]" checked={memeNumero} onChange={e => setMemeNumero(e.target.checked)} />
           WhatsApp sur le même numéro
         </label>
         {!memeNumero && <Champ label="Numéro WhatsApp"><input className="champ" type="tel" inputMode="tel" value={v.whatsapp} onChange={maj("whatsapp")} /></Champ>}

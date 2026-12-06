@@ -68,7 +68,7 @@ export default function Tableau() {
       )}
 
       {sauvegardeEnRetard && (
-        <Link href="/reglages/" className="verre carte appui mb-4 flex items-center gap-3 p-4 no-underline text-inherit entre" style={{ borderLeft: "4px solid var(--orange, #F59E0B)" }}>
+        <Link href="/reglages/" className="verre carte appui mb-4 flex items-center gap-3 p-4 no-underline text-inherit entre" style={{ background: "linear-gradient(110deg, rgba(245,158,11,.18), rgba(245,158,11,0) 55%), var(--verre)" }}>
           <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[rgba(245,158,11,0.14)] text-[#B45309]"><Save size={20} /></div>
           <div className="min-w-0 flex-1">
             <div className="font-bold">Pensez à sauvegarder</div>
@@ -90,7 +90,7 @@ export default function Tableau() {
 
       <h2 className="titre-section mt-7 mb-3 px-1">Vue d'ensemble</h2>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <Tuile i={0} valeur={s.total} libelle="Clients au total" icone={<Users size={19} />} href="/clients/" accent="#0B1B33" />
+        <Tuile i={0} valeur={s.total} libelle="Clients au total" icone={<Users size={19} />} href="/clients/" accent="#2FA9B9" />
         <Tuile i={1} valeur={s.nouveaux} libelle="Nouveaux" sous="ce mois-ci" icone={<Sparkles size={19} />} href="/clients/?tri=recent" accent="#3B82F6" />
         <Tuile i={2} valeur={s.interesses} libelle="Intéressés" sous="intéressés et en discussion" icone={<Flame size={19} />} href="/clients/?statut=interesses" accent="#F59E0B" />
         <Tuile i={3} valeur={s.relances} libelle="À relancer" sous={s.retard ? `dont ${s.retard} en retard` : "aujourd'hui"} icone={<Bell size={19} />} href="/relances/" accent="#E5484D" />
