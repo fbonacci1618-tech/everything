@@ -75,16 +75,13 @@ export function numeroInternational(tel: string, indicatif = "212"): string {
   return d;
 }
 export const lienTel = (tel: string) => "tel:" + String(tel || "").replace(/[^\d+]/g, "");
-/* WhatsApp : ouverture directe de l'application choisie dans Réglages (WhatsApp Business par défaut), jamais par wa.me. */
-export type AppWhatsApp = "business" | "normal";
-export const CLE_WHATSAPP = "aplacados-whatsapp";
-export const appWhatsApp = (): AppWhatsApp => (typeof window !== "undefined" && localStorage.getItem(CLE_WHATSAPP) === "normal" ? "normal" : "business");
-const SCHEMA_WA: Record<AppWhatsApp, string> = { business: "whatsapp-business://send", normal: "whatsapp://send" };
-export const lienWhatsApp = (tel: string, texte?: string, app: AppWhatsApp = appWhatsApp()) =>
-  SCHEMA_WA[app] + "?phone=" + numeroInternational(tel) + (texte ? "&text=" + encodeURIComponent(texte) : "");
-/* Même conversation dans l'autre application WhatsApp (secours si la première n'est pas installée). */
-export const autreWhatsApp = (lien: string) =>
-  lien.startsWith(SCHEMA_WA.business) ? lien.replace(SCHEMA_WA.business, SCHEMA_WA.normal) : lien.replace(SCHEMA_WA.normal, SCHEMA_WA.business);
+/* Ouvre directement l'application WhatsApp sur la conversation du client (sans passer par Safari). */
+export const lienWhatsApp = (tel: string, texte?: string) => "whatsapp://send?phone=" + numeroInternational(tel) + (texte ? "&text=" + encodeURIComponent(texte) : "");
+/* Secours si WhatsApp n'est pas installé : la page web wa.me. */
+export const lienWhatsAppWeb = (lien: string) => {
+  const u = new URL(lien.replace("whatsapp://send", "https://x/")), t = u.searchParams.get("text");
+  return "https://wa.me/" + (u.searchParams.get("phone") || "") + (t ? "?text=" + encodeURIComponent(t) : "");
+};
 export const lienEmail = (email: string) => "mailto:" + email;
 export const numeroWhatsApp = (c: Client) => c.whatsapp || c.telephone;
 
