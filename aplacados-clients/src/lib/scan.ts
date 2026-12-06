@@ -122,4 +122,17 @@ export async function scannerTexte(f: File, progres: (etape: string, p?: number)
   return texte;
 }
 
+/* Texte copié (WhatsApp, SMS, e-mail…) : nom, numéro, e-mail */
+export function lireTexteColle(texte: string): Omit<InfosScan, "texte"> {
+  const r = analyser(texte);
+  if (!r.nom) {
+    const l = texte.split(/\n+/).map(x => x.replace(/^[~\s]+|\s+$/g, "")).find(x => x.length > 1 && x.length <= 40 && !/\d{3}|@|https?:/.test(x));
+    if (l) r.nom = l;
+  }
+  if (!r.telephone) { const d = texte.replace(/[^\d+]/g, ""); if (/^\+?\d{9,15}$/.test(d)) r.telephone = d; }
+  return r;
+}
+/* Fiche contact .vcf (Contacts de l'iPhone, WhatsApp) */
+export function lireVcf(texte: string): Omit<InfosScan, "texte"> | null { return analyserQR(texte); }
+
 export { analyser as _analyser, analyserQR as _analyserQR };

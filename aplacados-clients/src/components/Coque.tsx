@@ -67,7 +67,7 @@ export function Coque({ children }: { children: ReactNode }) {
     const mq = matchMedia("(prefers-color-scheme: dark)"); mq.addEventListener("change", appliquerTheme);
     // WhatsApp : si l'app WhatsApp ne s'ouvre pas (pas installée), on passe par wa.me
     const surClic = (e: MouseEvent) => {
-      const a = (e.target as Element)?.closest?.('a[href^="whatsapp:"]') as HTMLAnchorElement | null; if (!a) return;
+      const a = (e.target as Element)?.closest?.('a[href^="whatsapp://send"]') as HTMLAnchorElement | null; if (!a) return;
       const secours = setTimeout(() => { if (!document.hidden) location.href = lienWhatsAppWeb(a.href); }, 1800);
       const annuler = () => { if (document.hidden) { clearTimeout(secours); document.removeEventListener("visibilitychange", annuler); } };
       document.addEventListener("visibilitychange", annuler);

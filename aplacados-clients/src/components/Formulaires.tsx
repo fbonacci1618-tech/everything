@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, ScanLine, ScanText, Trash2 } from "lucide-react";
-import { scannerCarte, scannerTexte } from "@/lib/scan";
+import { ClipboardPaste, Contact, Loader2, MessageCircle, ScanLine, ScanText, Trash2 } from "lucide-react";
+import { lireTexteColle, lireVcf, scannerCarte, scannerTexte, type InfosScan } from "@/lib/scan";
 import { useStore } from "@/lib/store";
 import { STATUTS, type Client, type Statut, type TypeActivite } from "@/lib/types";
 import { TYPES_ACTIVITE, TYPES_NOTE, TYPES_PROJET, cx, depuisInput, versInput } from "@/lib/utils";
@@ -21,6 +21,24 @@ export function FormulaireClient() {
   const [scan, setScan] = useState<{ etape: string; p?: number } | null>(null);
   const [texteScan, setTexteScan] = useState("");
 
+  const remplir = (r: Omit<InfosScan, "texte">, source: string) => {
+    const trouve = (["nom", "societe", "telephone", "email", "ville"] as const).filter(k => r[k]);
+    if (!trouve.length) return toast(`Aucun nom ni numéro trouvé dans ${source}`, "erreur");
+    setV(s => ({ ...s, ...Object.fromEntries(trouve.map(k => [k, r[k]])) }));
+    if (r.whatsapp) { setMemeNumero(false); setV(s => ({ ...s, whatsapp: r.whatsapp! })); }
+    toast("Informations ajoutées ✓ Vérifiez les champs");
+  };
+  const coller = async () => {
+    try {
+      const t = await navigator.clipboard.readText();
+      if (!t.trim()) return toast("Rien à coller : copiez d'abord le numéro ou le nom dans WhatsApp", "erreur");
+      remplir(lireTexteColle(t), "le texte copié");
+    } catch { toast("Collage refusé : touchez « Coller » quand l'iPhone le propose", "erreur"); }
+  };
+  const importerContact = async (f: File) => {
+    const r = lireVcf(await f.text());
+    if (r) remplir(r, "la fiche contact"); else toast("Ce fichier n'est pas une fiche contact (.vcf)", "erreur");
+  };
   const scanner = async (f: File) => {
     setScan({ etape: "Préparation…" });
     try {
@@ -84,6 +102,18 @@ export function FormulaireClient() {
             {scan ? `${scan.etape}${scan.p !== undefined ? " " + Math.round(scan.p * 100) + " %" : ""}` : "Scanner une carte de visite"}
             <input type="file" accept="image/*" hidden disabled={!!scan} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) scanner(f); }} />
           </label>
+        )}
+        {!c && (
+          <div>
+            <div className="grid grid-cols-3 gap-2">
+              <a href="whatsapp://" className="btn btn-verre appui !min-h-[46px] !px-2 text-[14px] no-underline"><MessageCircle size={17} className="text-[#25A35A]" />WhatsApp</a>
+              <button type="button" className="btn btn-verre appui !min-h-[46px] !px-2 text-[14px]" onClick={coller}><ClipboardPaste size={17} />Coller</button>
+              <label className="btn btn-verre appui !min-h-[46px] !px-2 text-[14px] cursor-pointer"><Contact size={17} />Contact
+                <input type="file" accept=".vcf,text/vcard,text/x-vcard" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importerContact(f); }} />
+              </label>
+            </div>
+            <p className="t3 mt-1.5 px-1 text-[12.5px] leading-snug">Dans WhatsApp, restez appuyé sur le numéro ou le nom › Copier, revenez ici › Coller.</p>
+          </div>
         )}
         {texteScan && (
           <details className="verre carte px-4 py-3 text-[14px]">
