@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Bell, Download, Maximize, Moon, Save, Smartphone, Upload } from "lucide-react";
+import { Bell, Download, Maximize, MessageCircle, Moon, Save, Smartphone, Upload } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { csvClients, cx, estInstallee, ilYa, partagerFichier } from "@/lib/utils";
+import { CLE_WHATSAPP, appWhatsApp, csvClients, cx, estInstallee, ilYa, partagerFichier, type AppWhatsApp } from "@/lib/utils";
 import { appliquerTheme } from "@/components/Coque";
 import { EnTete, Logo } from "@/components/ui";
 
@@ -20,6 +20,7 @@ function Ligne({ icone, titre, sous, droite, onClick, rouge }: { icone: React.Re
 export default function Reglages() {
   const { clients, activites, toast, sauvegarder, restaurer, derniereSauvegarde, sauvegardeEnRetard } = useStore();
   const [theme, setTheme] = useState("auto");
+  const [wa, setWa] = useState<AppWhatsApp>("business");
   const [notif, setNotif] = useState<string>("default");
   const [standalone, setStandalone] = useState(false);
   const [pleinEcranDispo, setPleinEcranDispo] = useState(false);
@@ -35,6 +36,7 @@ export default function Reglages() {
   };
   useEffect(() => {
     setTheme(localStorage.getItem("aplacados-theme") || "auto");
+    setWa(appWhatsApp());
     setNotif("Notification" in window ? Notification.permission : "indisponible");
     setStandalone(estInstallee());
     setPleinEcranDispo(!!document.fullscreenEnabled);
@@ -76,6 +78,11 @@ export default function Reglages() {
         <Ligne icone={<Moon size={18} />} titre="Apparence" droite={
           <select className="champ !min-h-[38px] !w-auto !py-1.5 !text-[15px]" value={theme} onChange={e => changerTheme(e.target.value)} aria-label="Apparence">
             <option value="auto">Automatique</option><option value="clair">Clair</option><option value="sombre">Sombre</option>
+          </select>} />
+        <Ligne icone={<MessageCircle size={18} />} titre="WhatsApp" droite={
+          <select className="champ !min-h-[38px] !w-auto !py-1.5 !text-[15px]" value={wa} aria-label="Application WhatsApp"
+            onChange={e => { const v = e.target.value as AppWhatsApp; localStorage.setItem(CLE_WHATSAPP, v); setWa(v); toast(v === "business" ? "WhatsApp Business ✓" : "WhatsApp ✓"); }}>
+            <option value="business">Business</option><option value="normal">Normal</option>
           </select>} />
         <Ligne icone={<Maximize size={18} />} titre="Plein écran"
           sous={pleinEcran || (standalone && !pleinEcranDispo) ? "Activé" : pleinEcranDispo ? "Masquer les barres du navigateur" : "Ajoutez l'app à l'écran d'accueil (voir ci-dessous)"}
