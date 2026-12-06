@@ -13,8 +13,8 @@
   --rouge: #E5484D;
   --vert: #12A26F;
   /* Verre clair : presque transparent, très flou, liseré lumineux */
-  --verre: rgba(255, 255, 255, 0.34);
-  --verre-fort: rgba(255, 255, 255, 0.52);
+  --verre: rgba(255, 255, 255, 0.5);
+  --verre-fort: rgba(255, 255, 255, 0.62);
   --verre-bord: rgba(255, 255, 255, 0.55);
   --verre-ligne: rgba(14, 26, 36, 0.08);
   --liseré: linear-gradient(150deg, rgba(255,255,255,.95), rgba(255,255,255,.25) 35%, rgba(255,255,255,.08) 60%, rgba(255,255,255,.6));
@@ -23,7 +23,7 @@
   --ombre-forte: 0 2px 6px rgba(14, 26, 36, 0.05), 0 24px 60px -10px rgba(14, 26, 36, 0.22);
   --flou: blur(28px) saturate(170%);
   --flou-fort: blur(44px) saturate(180%);
-  --champ: rgba(255, 255, 255, 0.38);
+  --champ: rgba(255, 255, 255, 0.5);
   --contour: rgba(14, 26, 36, 0.16);
   --safe-b: env(safe-area-inset-bottom);
   --safe-t: env(safe-area-inset-top);
@@ -59,39 +59,33 @@ body {
   font-size: 16px; line-height: 1.4; letter-spacing: -0.01em;
   -webkit-font-smoothing: antialiased; overscroll-behavior-y: none;
 }
-/* Scène floue derrière le verre (lumière du ciel, halos chauds, feuillage) */
+/* Photo de fond (fauteuil sur la colline), fixe derrière le verre */
 body::before {
-  content: ""; position: fixed; inset: -12%; z-index: -2; pointer-events: none;
-  background:
-    radial-gradient(38% 30% at 8% 6%, rgba(160, 205, 235, 0.95), transparent 70%),
-    radial-gradient(26% 22% at 2% 38%, rgba(255, 246, 228, 0.9), transparent 70%),
-    radial-gradient(24% 18% at 78% 24%, rgba(255, 150, 84, 0.55), transparent 70%),
-    radial-gradient(18% 16% at 10% 70%, rgba(255, 128, 60, 0.45), transparent 70%),
-    radial-gradient(30% 26% at 92% 62%, rgba(150, 196, 160, 0.7), transparent 72%),
-    radial-gradient(46% 36% at 46% 104%, rgba(120, 172, 150, 0.75), transparent 72%),
-    radial-gradient(40% 34% at 62% 50%, rgba(205, 226, 224, 0.9), transparent 75%),
-    linear-gradient(170deg, #DDEAF0 0%, #E6ECE6 45%, #D3E1D9 100%);
-  filter: blur(18px) saturate(115%);
-  animation: derive 38s ease-in-out infinite alternate;
+  content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none;
+  background: var(--photo) center bottom / cover no-repeat, linear-gradient(180deg, #93A6B5, #E8E3D6 70%, #4E6B2E);
 }
-.sombre body::before {
-  background:
-    radial-gradient(34% 28% at 6% 4%, rgba(72, 132, 160, 0.85), transparent 70%),
-    radial-gradient(22% 20% at 0% 36%, rgba(255, 238, 214, 0.38), transparent 70%),
-    radial-gradient(22% 17% at 76% 22%, rgba(255, 112, 40, 0.55), transparent 70%),
-    radial-gradient(15% 13% at 44% 30%, rgba(214, 84, 34, 0.38), transparent 70%),
-    radial-gradient(17% 15% at 6% 64%, rgba(255, 96, 30, 0.5), transparent 70%),
-    radial-gradient(34% 30% at 88% 70%, rgba(48, 92, 62, 0.75), transparent 72%),
-    radial-gradient(52% 40% at 40% 100%, rgba(38, 78, 52, 0.85), transparent 72%),
-    linear-gradient(165deg, #183038 0%, #10201C 45%, #0A1411 100%);
-}
-/* Léger voile pour garder la lecture confortable */
+/* Voile léger pour garder le texte lisible sur le ciel */
 body::after {
   content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background: linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,0) 40%, rgba(255,255,255,.12));
+  background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,.08) 45%, rgba(255,255,255,0) 70%);
 }
-.sombre body::after { background: linear-gradient(180deg, rgba(0,0,0,.05), rgba(0,0,0,.28)); }
-@keyframes derive { to { transform: translate3d(-3%, 2%, 0) scale(1.06); } }
+.sombre body::after { background: linear-gradient(180deg, rgba(4,10,14,.72), rgba(4,10,14,.55) 50%, rgba(4,10,14,.4)); }
+/* Écrans larges (iPad paysage, ordinateur) : photo entière au centre, bords remplis par la même photo floutée */
+@media (min-aspect-ratio: 4/5) {
+  html::before {
+    content: ""; position: fixed; inset: -60px; z-index: -3; pointer-events: none;
+    background: var(--photo) center bottom / cover no-repeat; filter: blur(40px) saturate(110%);
+  }
+  body::before { background: var(--photo) center bottom / auto 100% no-repeat;
+    -webkit-mask-image: linear-gradient(90deg, transparent calc(50% - 25vh), #000 calc(50% - 14vh), #000 calc(50% + 14vh), transparent calc(50% + 25vh));
+    mask-image: linear-gradient(90deg, transparent calc(50% - 25vh), #000 calc(50% - 14vh), #000 calc(50% + 14vh), transparent calc(50% + 25vh)); }
+}
+.grand-titre { text-shadow: 0 1px 12px rgba(255, 255, 255, 0.55); }
+.sombre .grand-titre { text-shadow: 0 1px 14px rgba(0, 0, 0, 0.45); }
+/* Titres de section : petite capsule de verre, lisible sur le ciel comme sur l'herbe */
+.titre-section { width: fit-content; padding: 5px 12px !important; border-radius: 999px; color: var(--texte);
+  background: var(--verre); -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid var(--verre-bord); box-shadow: var(--reflet); }
 button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
 input, select, textarea { font-size: 16px; } /* évite le zoom automatique d'iOS */
 ::selection { background: rgba(127, 220, 230, 0.4); }
